@@ -46,6 +46,9 @@ async function init() {
   renderRoleOptions();
   bindEvents();
   renderScanHistory();
+  setupStarPicker();
+  loadStats();
+  loadReviews();
 }
 
 // ---------- Populate the target-role dropdown from rubric.json ----------
@@ -409,6 +412,7 @@ async function runFullScan() {
 
     if (!anySucceeded) throw new Error("All pillar scans failed");
     renderCombinedResults(pillars);
+    trackScan(Object.keys(pillars).filter((k) => k !== "jd" && pillars[k]));
   } catch (err) {
     errorEl.textContent = "Scan failed. Is your backend server running? Check your GitHub username and try again.";
     document.getElementById("resultsLoading").classList.add("hidden");
@@ -971,6 +975,133 @@ function wrapCanvasText(ctx, text, maxWidth) {
 }
 
 // ---------- Event bindings ----------
+// ---------- Usage stats strip ----------
+async function loadStats() {
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/stats`);
+    if (!res.ok) return;
+    const stats = await res.json();
+    if (stats.totalScans === null) return; // DB not configured — keep strip hidden
+
+    document.getElementById("statsStrip").classList.remove("hidden");
+    document.getElementById("statTotalScans").textContent = stats.totalScans.toLocaleString();
+    document.getElementById("statWeekScans").textContent = stats.scansThisWeek.toLocaleString();
+
+    if (stats.totalReviews > 0) {
+      document.getElementById("statRatingPill").style.display = "";
+      document.getElementById("statAvgRating").textContent = stats.avgRating;
+      document.getElementById("statReviewCount").textContent = stats.totalReviews;
+    }
+  } catch (err) {
+    // Stats are non-critical — fail silently
+  }
+}
+
+// ---------- Track a completed scan (fire-and-forget, never blocks the UI) ----------
+function trackScan(pillars) {
+  fetch(`${BACKEND_URL}/api/track-scan`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pillars }),
+  }).catch(() => {});
+}
+
+// ---------- Reviews ----------
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+async function loadReviews() {
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/reviews`);
+    if (!res.ok) return;
+    const { reviews } = await res.json();
+    const listEl = document.getElementById("reviewsList");
+    const emptyEl = document.getElementById("reviewsEmpty");
+
+    if (!reviews || !reviews.length) {
+      emptyEl.classList.remove("hidden");
+      listEl.innerHTML = "";
+      return;
+    }
+    emptyEl.classList.add("hidden");
+    listEl.innerHTML = reviews
+      .map((r) => {
+        const stars = Array.from({ length: 5 }, (_, i) => (i < r.rating ? "★" : "☆")).join("");
+        const date = new Date(r.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+        return `<div class="review-card">
+          <div class="review-card-head">
+            <span class="review-stars">${stars}</span>
+            <span class="review-name">${escapeHtml(r.name)}</span>
+            <span class="review-date">${date}</span>
+          </div>
+          <p class="review-comment">${escapeHtml(r.comment)}</p>
+        </div>`;
+      })
+      .join("");
+  } catch (err) {
+    // Reviews are non-critical — fail silently
+  }
+}
+
+let selectedRating = 0;
+
+function setupStarPicker() {
+  const stars = document.querySelectorAll("#starPicker i");
+  stars.forEach((star) => {
+    star.addEventListener("click", () => {
+      selectedRating = Number(star.dataset.value);
+      stars.forEach((s) => {
+        const val = Number(s.dataset.value);
+        s.className = val <= selectedRating ? "fa-solid fa-star" : "fa-regular fa-star";
+      });
+    });
+  });
+}
+
+async function submitReview(e) {
+  e.preventDefault();
+  const errorEl = document.getElementById("reviewError");
+  const btn = document.getElementById("reviewSubmitBtn");
+  const name = document.getElementById("reviewName").value.trim();
+  const comment = document.getElementById("reviewComment").value.trim();
+
+  if (!selectedRating) {
+    errorEl.textContent = "Please pick a star rating.";
+    return;
+  }
+  if (!comment) {
+    errorEl.textContent = "Please share a quick comment.";
+    return;
+  }
+
+  errorEl.textContent = "";
+  btn.disabled = true;
+  btn.textContent = "Submitting...";
+
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/reviews`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, rating: selectedRating, comment }),
+    });
+    if (!res.ok) throw new Error("Failed");
+
+    document.getElementById("reviewForm").reset();
+    selectedRating = 0;
+    document.querySelectorAll("#starPicker i").forEach((s) => (s.className = "fa-regular fa-star"));
+    await loadReviews();
+    await loadStats();
+  } catch (err) {
+    errorEl.textContent = "Couldn't submit your review — please try again.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Submit Review";
+  }
+}
+
 function bindEvents() {
   document.getElementById("chooseFileBtn").addEventListener("click", () => {
     document.getElementById("pdfInput").click();
@@ -993,6 +1124,7 @@ function bindEvents() {
   document.getElementById("copyBtn").addEventListener("click", copyResults);
   document.getElementById("downloadBtn").addEventListener("click", downloadReport);
   document.getElementById("shareBtn").addEventListener("click", shareResultAsImage);
+  document.getElementById("reviewForm").addEventListener("submit", submitReview);
 }
 
 document.addEventListener("DOMContentLoaded", init);
