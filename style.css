@@ -180,12 +180,6 @@ main.grid { display: contents; }
 /* ============ SIDEBAR (input panel) ============ */
 .panel:not(.results-panel) {
   grid-area: sidebar;
-  position: sticky;
-  top: 20px;
-}
-
-@media (max-width: 900px) {
-  .panel:not(.results-panel) { position: static; }
 }
 
 .panel {
