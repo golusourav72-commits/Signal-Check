@@ -384,6 +384,14 @@ async function runFullScan() {
       body: JSON.stringify({ username: githubUsername }),
     }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("github score failed"))));
   }
+  const jdText = (document.getElementById("jdInput")?.value || "").trim();
+  if (jdText && (linkedinFilled || resumeFilled)) {
+    jobs.jd = fetch(`${BACKEND_URL}/api/jd-match`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobDescription: jdText, profileText: getCombinedProfileText() }),
+    }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("jd match failed"))));
+  }
 
   try {
     const keys = Object.keys(jobs);
@@ -476,6 +484,7 @@ function renderCombinedResults(pillars) {
   if (pillars.github) appendGithubCard(pillars.github);
 
   renderAtsMatch();
+  renderJdMatch(pillars.jd || null);
   saveScanToHistory(Math.round(score));
 }
 
@@ -546,6 +555,12 @@ function animateScoreCountUp(target) {
 }
 
 // ---------- ATS keyword match, using rubric.json's targetRoleKeywords ----------
+function getCombinedProfileText() {
+  return [...Object.values(profileData), ...Object.values(resumeData), ...(githubResult?.topLanguages || [])]
+    .filter(Boolean)
+    .join(" ");
+}
+
 function renderAtsMatch() {
   const roleKey = getSelectedRole();
   const roleMeta = (RUBRIC.targetRoles || []).find((r) => r.key === roleKey);
@@ -558,9 +573,7 @@ function renderAtsMatch() {
     return;
   }
 
-  const combinedText = [...Object.values(profileData), ...Object.values(resumeData), ...(githubResult?.topLanguages || [])]
-    .join(" ")
-    .toLowerCase();
+  const combinedText = getCombinedProfileText().toLowerCase();
   const matched = keywordSet.filter((kw) => combinedText.includes(kw.toLowerCase()));
   const missing = keywordSet.filter((kw) => !matched.includes(kw));
   const pct = Math.round((matched.length / keywordSet.length) * 100);
@@ -577,6 +590,33 @@ function renderAtsMatch() {
   missingEl.innerHTML = missing.length
     ? missing.map((kw) => `<span class="chip chip-missing">${kw}</span>`).join("")
     : `<span class="chip chip-matched">All target keywords present 🎉</span>`;
+}
+
+// ---------- Job Description match (specific posting, separate from role ATS match) ----------
+function renderJdMatch(jd) {
+  const section = document.getElementById("jdMatch");
+  if (!jd) {
+    section.classList.add("hidden");
+    return;
+  }
+  section.classList.remove("hidden");
+
+  const pct = Math.round((jd.match_score || 0) * 10);
+  document.getElementById("jdMatchFill").style.width = `${pct}%`;
+  document.getElementById("jdMatchFill").style.background = pct >= 70 ? "#057642" : pct >= 40 ? "#C98A1E" : "#B0290D";
+  document.getElementById("jdMatchPct").textContent = `${pct}% match`;
+
+  document.getElementById("jdMatched").innerHTML = (jd.matched_keywords || [])
+    .map((kw) => `<span class="chip chip-matched">${kw}</span>`)
+    .join("");
+
+  const missingEl = document.getElementById("jdMissing");
+  missingEl.innerHTML = jd.missing_keywords?.length
+    ? jd.missing_keywords.map((kw) => `<span class="chip chip-missing">${kw}</span>`).join("")
+    : `<span class="chip chip-matched">Nothing missing — strong match 🎉</span>`;
+
+  const fixesList = document.getElementById("jdTailoredList");
+  fixesList.innerHTML = (jd.tailored_fixes || []).map((f) => `<li>${f}</li>`).join("");
 }
 
 // ---------- Scan history (stored locally in this browser) ----------
@@ -689,6 +729,7 @@ function clearForm() {
   renderForm();
   renderResumeForm();
   document.getElementById("githubUsernameInput").value = "";
+  document.getElementById("jdInput").value = "";
   updateRunButtonState();
 
   document.getElementById("uploadTitle").textContent = "Upload LinkedIn PDF export";
@@ -705,6 +746,7 @@ function clearForm() {
   document.getElementById("resultsEmpty").classList.remove("hidden");
   document.getElementById("breakdown").classList.add("hidden");
   document.getElementById("atsMatch").classList.add("hidden");
+  document.getElementById("jdMatch").classList.add("hidden");
 }
 
 // ---------- Load example profile ----------
