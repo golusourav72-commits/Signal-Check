@@ -237,6 +237,22 @@ main.grid { display: contents; }
   border-radius: 20px;
 }
 
+.pillar-weight-optional {
+  margin-left: auto;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  color: var(--gold);
+  background: var(--gold-dim);
+  border: 1px solid rgba(245, 166, 35, 0.3);
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+
+.jd-tailored-fixes { margin-top: 16px; }
+.jd-tailored-fixes ol { margin: 8px 0 0; padding-left: 20px; font-size: 12.5px; line-height: 1.6; color: var(--text); }
+.jd-tailored-fixes li { margin-bottom: 8px; }
+.jd-tailored-fixes li::marker { color: var(--gold); font-weight: 600; }
+
 .pillar-body {
   padding: 4px 16px 18px;
   border-top: 1px solid var(--border);
