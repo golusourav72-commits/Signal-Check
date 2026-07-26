@@ -2,6 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const rateLimit = require("express-rate-limit");
+const { MongoClient } = require("mongodb");
 const fs = require("fs");
 const path = require("path");
 
@@ -9,10 +10,33 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+const MONGODB_URI = process.env.MONGODB_URI;
 
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(__dirname));
+
+// ---------- MongoDB (reviews + usage stats) ----------
+// Connects if MONGODB_URI is set; the app still works fine without it —
+// reviews/stats routes just degrade gracefully to empty/null.
+let db = null;
+async function connectDB() {
+  if (!MONGODB_URI) {
+    console.warn("MONGODB_URI not set — reviews and usage stats are disabled.");
+    return;
+  }
+  try {
+    const client = new MongoClient(MONGODB_URI);
+    await client.connect();
+    db = client.db("signalcheck");
+    await db.collection("reviews").createIndex({ createdAt: -1 });
+    await db.collection("scans").createIndex({ createdAt: -1 });
+    console.log("Connected to MongoDB — reviews and usage stats enabled.");
+  } catch (err) {
+    console.error("MongoDB connection failed:", err.message);
+  }
+}
+connectDB();
 
 // ---------- Rate limiting ----------
 // Protects the Gemini quota from being burned by repeated/abusive requests.
@@ -335,6 +359,78 @@ app.post("/api/github-score", async (req, res) => {
   } catch (err) {
     console.error("github-score error:", err.message);
     res.status(500).json({ error: "Failed to fetch GitHub data." });
+  }
+});
+
+// ---------- POST /api/track-scan ----------
+// Fire-and-forget usage counter — called once per completed full scan.
+app.post("/api/track-scan", async (req, res) => {
+  if (!db) return res.json({ tracked: false });
+  try {
+    const pillars = Array.isArray(req.body?.pillars) ? req.body.pillars.slice(0, 10) : [];
+    await db.collection("scans").insertOne({ createdAt: new Date(), pillars });
+    res.json({ tracked: true });
+  } catch (err) {
+    res.json({ tracked: false });
+  }
+});
+
+// ---------- GET /api/stats ----------
+// Honest usage numbers — total scans + scans in the last 7 days, review count/average.
+app.get("/api/stats", async (req, res) => {
+  if (!db) return res.json({ totalScans: null, scansThisWeek: null, totalReviews: 0, avgRating: null });
+  try {
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const [totalScans, scansThisWeek, totalReviews, ratingAgg] = await Promise.all([
+      db.collection("scans").countDocuments(),
+      db.collection("scans").countDocuments({ createdAt: { $gte: weekAgo } }),
+      db.collection("reviews").countDocuments(),
+      db.collection("reviews").aggregate([{ $group: { _id: null, avg: { $avg: "$rating" } } }]).toArray(),
+    ]);
+    res.json({
+      totalScans,
+      scansThisWeek,
+      totalReviews,
+      avgRating: ratingAgg[0]?.avg ? Math.round(ratingAgg[0].avg * 10) / 10 : null,
+    });
+  } catch (err) {
+    console.error("stats error:", err.message);
+    res.status(500).json({ error: "Failed to load stats." });
+  }
+});
+
+// ---------- POST /api/reviews ----------
+app.post("/api/reviews", async (req, res) => {
+  if (!db) return res.status(503).json({ error: "Reviews are temporarily unavailable." });
+  try {
+    const { name, rating, comment } = req.body || {};
+    const r = Number(rating);
+    if (!r || r < 1 || r > 5) return res.status(400).json({ error: "Rating must be between 1 and 5." });
+    if (!comment || !comment.trim()) return res.status(400).json({ error: "A comment is required." });
+
+    const doc = {
+      name: (name || "").trim().slice(0, 40) || "Anonymous",
+      rating: Math.round(r),
+      comment: comment.trim().slice(0, 500),
+      createdAt: new Date(),
+    };
+    await db.collection("reviews").insertOne(doc);
+    res.json({ success: true });
+  } catch (err) {
+    console.error("review submit error:", err.message);
+    res.status(500).json({ error: "Failed to submit review." });
+  }
+});
+
+// ---------- GET /api/reviews ----------
+app.get("/api/reviews", async (req, res) => {
+  if (!db) return res.json({ reviews: [] });
+  try {
+    const reviews = await db.collection("reviews").find({}).sort({ createdAt: -1 }).limit(20).toArray();
+    res.json({ reviews });
+  } catch (err) {
+    console.error("reviews fetch error:", err.message);
+    res.status(500).json({ error: "Failed to load reviews." });
   }
 });
 
