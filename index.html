@@ -1,5 +1,3 @@
-
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -121,6 +119,17 @@
           </div>
         </details>
 
+        <details class="pillar-section">
+          <summary class="pillar-summary"><i class="fa-solid fa-bullseye"></i> Match a Job Description <span class="pillar-weight-optional">optional</span></summary>
+          <div class="pillar-body">
+            <div class="field">
+              <label class="field-label" for="jdInput"><i class="fa-solid fa-bullseye"></i> Job Description</label>
+              <textarea id="jdInput" rows="4" placeholder="Paste the full job posting text here..."></textarea>
+              <div class="field-hint">We'll check your combined profile against this specific posting — separate from the general ATS match above.</div>
+            </div>
+          </div>
+        </details>
+
         <button id="runScanBtn" class="btn-primary" disabled>Run Full Scan</button>
         <div class="secondary-actions">
           <button id="exampleBtn" type="button" class="btn-ghost"><i class="fa-solid fa-wand-magic-sparkles"></i> Try example</button>
@@ -192,6 +201,21 @@
             <div class="keyword-chips" id="atsMatched"></div>
             <div class="ats-missing-label">Missing keywords worth adding:</div>
             <div class="keyword-chips keyword-chips-missing" id="atsMissing"></div>
+          </div>
+
+          <div class="ats-match hidden" id="jdMatch">
+            <div class="section-title">Job Description Match</div>
+            <div class="ats-match-bar-row">
+              <div class="score-bar-track"><div class="score-bar-fill" id="jdMatchFill"></div></div>
+              <span class="ats-match-pct" id="jdMatchPct">0%</span>
+            </div>
+            <div class="keyword-chips" id="jdMatched"></div>
+            <div class="ats-missing-label">Missing from your profile:</div>
+            <div class="keyword-chips keyword-chips-missing" id="jdMissing"></div>
+            <div class="jd-tailored-fixes">
+              <div class="ats-missing-label">Tailored for this posting:</div>
+              <ol id="jdTailoredList"></ol>
+            </div>
           </div>
         </div>
       </section>
