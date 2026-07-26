@@ -1013,6 +1013,14 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
+// ---------- Mask an email for public display, e.g. "sourav***@gmail.com" ----------
+function maskEmail(email) {
+  if (!email || !email.includes("@")) return "Anonymous";
+  const [local, domain] = email.split("@");
+  const visible = local.slice(0, Math.min(3, local.length));
+  return `${visible}***@${domain}`;
+}
+
 async function loadReviews() {
   try {
     const res = await fetch(`${BACKEND_URL}/api/reviews`);
@@ -1034,7 +1042,7 @@ async function loadReviews() {
         return `<div class="review-card">
           <div class="review-card-head">
             <span class="review-stars">${stars}</span>
-            <span class="review-name">${escapeHtml(r.name)}</span>
+            <span class="review-name">${escapeHtml(maskEmail(r.email))}</span>
             <span class="review-date">${date}</span>
           </div>
           <p class="review-comment">${escapeHtml(r.comment)}</p>
@@ -1065,7 +1073,7 @@ async function submitReview(e) {
   e.preventDefault();
   const errorEl = document.getElementById("reviewError");
   const btn = document.getElementById("reviewSubmitBtn");
-  const name = document.getElementById("reviewName").value.trim();
+  const email = document.getElementById("reviewEmail").value.trim();
   const comment = document.getElementById("reviewComment").value.trim();
 
   if (!selectedRating) {
@@ -1085,7 +1093,7 @@ async function submitReview(e) {
     const res = await fetch(`${BACKEND_URL}/api/reviews`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, rating: selectedRating, comment }),
+      body: JSON.stringify({ email, rating: selectedRating, comment }),
     });
     if (!res.ok) throw new Error("Failed");
 
