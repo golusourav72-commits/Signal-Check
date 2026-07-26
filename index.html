@@ -241,7 +241,8 @@
 
       <form id="reviewForm" class="review-form">
         <div class="review-form-row">
-          <input type="email" id="reviewEmail" placeholder="Your Gmail (optional)" maxlength="60" />
+          <input type="email" id="reviewEmail" placeholder="Your Gmail (required) — e.g. you@gmail.com" maxlength="60" required />
+          <button type="button" id="sendOtpBtn" class="btn-outline">Send Code</button>
           <div class="star-picker" id="starPicker">
             <i class="fa-regular fa-star" data-value="1"></i>
             <i class="fa-regular fa-star" data-value="2"></i>
@@ -250,8 +251,15 @@
             <i class="fa-regular fa-star" data-value="5"></i>
           </div>
         </div>
+
+        <div id="otpRow" class="review-form-row hidden">
+          <input type="text" id="otpInput" placeholder="6-digit code from your email" maxlength="6" inputmode="numeric" />
+          <button type="button" id="verifyOtpBtn" class="btn-outline">Verify</button>
+          <span id="otpStatus" class="otp-status"></span>
+        </div>
+
         <textarea id="reviewComment" rows="2" maxlength="500" placeholder="Share your experience with Signal Check..."></textarea>
-        <button type="submit" id="reviewSubmitBtn" class="btn-primary">Submit Review</button>
+        <button type="submit" id="reviewSubmitBtn" class="btn-primary" disabled>Submit Review (verify Gmail first)</button>
         <div id="reviewError" class="error-text"></div>
       </form>
     </section>
