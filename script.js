@@ -1055,6 +1055,7 @@ async function loadReviews() {
 }
 
 let selectedRating = 0;
+let otpVerifiedEmail = null;
 
 function setupStarPicker() {
   const stars = document.querySelectorAll("#starPicker i");
@@ -1069,6 +1070,93 @@ function setupStarPicker() {
   });
 }
 
+function isGmailClient(email) {
+  return /^[^\s@]+@gmail\.com$/i.test((email || "").trim());
+}
+
+// Any change to the email after verifying invalidates the verification
+function resetOtpState() {
+  otpVerifiedEmail = null;
+  document.getElementById("otpRow").classList.add("hidden");
+  document.getElementById("otpStatus").textContent = "";
+  document.getElementById("otpInput").value = "";
+  const submitBtn = document.getElementById("reviewSubmitBtn");
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Submit Review (verify Gmail first)";
+}
+
+async function handleSendOtp() {
+  const errorEl = document.getElementById("reviewError");
+  const emailInput = document.getElementById("reviewEmail");
+  const btn = document.getElementById("sendOtpBtn");
+  const email = emailInput.value.trim();
+
+  errorEl.textContent = "";
+  if (!isGmailClient(email)) {
+    errorEl.textContent = "Please enter a valid @gmail.com address.";
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Sending...";
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/send-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Failed to send code.");
+
+    document.getElementById("otpRow").classList.remove("hidden");
+    document.getElementById("otpStatus").textContent = "Code sent — check your inbox.";
+    btn.textContent = "Resend Code";
+  } catch (err) {
+    errorEl.textContent = err.message || "Couldn't send the code — try again.";
+    btn.textContent = "Send Code";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function handleVerifyOtp() {
+  const errorEl = document.getElementById("reviewError");
+  const statusEl = document.getElementById("otpStatus");
+  const email = document.getElementById("reviewEmail").value.trim();
+  const code = document.getElementById("otpInput").value.trim();
+  const btn = document.getElementById("verifyOtpBtn");
+
+  errorEl.textContent = "";
+  if (!code) {
+    errorEl.textContent = "Enter the 6-digit code from your email.";
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Verifying...";
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/verify-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, code }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Verification failed.");
+
+    otpVerifiedEmail = email.toLowerCase();
+    statusEl.textContent = "✓ Verified";
+    statusEl.classList.add("otp-status-verified");
+    const submitBtn = document.getElementById("reviewSubmitBtn");
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Submit Review";
+  } catch (err) {
+    errorEl.textContent = err.message || "Incorrect code — try again.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Verify";
+  }
+}
+
 async function submitReview(e) {
   e.preventDefault();
   const errorEl = document.getElementById("reviewError");
@@ -1076,6 +1164,14 @@ async function submitReview(e) {
   const email = document.getElementById("reviewEmail").value.trim();
   const comment = document.getElementById("reviewComment").value.trim();
 
+  if (!isGmailClient(email)) {
+    errorEl.textContent = "A valid @gmail.com address is required.";
+    return;
+  }
+  if (!otpVerifiedEmail || otpVerifiedEmail !== email.toLowerCase()) {
+    errorEl.textContent = "Please verify this Gmail address with the code first.";
+    return;
+  }
   if (!selectedRating) {
     errorEl.textContent = "Please pick a star rating.";
     return;
@@ -1095,15 +1191,17 @@ async function submitReview(e) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, rating: selectedRating, comment }),
     });
-    if (!res.ok) throw new Error("Failed");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Failed to submit review.");
 
     document.getElementById("reviewForm").reset();
     selectedRating = 0;
     document.querySelectorAll("#starPicker i").forEach((s) => (s.className = "fa-regular fa-star"));
+    resetOtpState();
     await loadReviews();
     await loadStats();
   } catch (err) {
-    errorEl.textContent = "Couldn't submit your review — please try again.";
+    errorEl.textContent = err.message || "Couldn't submit your review — please try again.";
   } finally {
     btn.disabled = false;
     btn.textContent = "Submit Review";
@@ -1133,6 +1231,9 @@ function bindEvents() {
   document.getElementById("downloadBtn").addEventListener("click", downloadReport);
   document.getElementById("shareBtn").addEventListener("click", shareResultAsImage);
   document.getElementById("reviewForm").addEventListener("submit", submitReview);
+  document.getElementById("sendOtpBtn").addEventListener("click", handleSendOtp);
+  document.getElementById("verifyOtpBtn").addEventListener("click", handleVerifyOtp);
+  document.getElementById("reviewEmail").addEventListener("input", resetOtpState);
 }
 
 document.addEventListener("DOMContentLoaded", init);
