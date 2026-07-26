@@ -50,6 +50,12 @@
       <p class="subtitle">Scan your LinkedIn profile, resume, and GitHub activity together. Get one combined Career Profile Score — what's strong, what's leaking signal, and exactly how to fix it.</p>
     </header>
 
+    <div id="statsStrip" class="stats-strip hidden">
+      <div class="stat-pill"><i class="fa-solid fa-bolt"></i> <span id="statTotalScans">—</span> total scans</div>
+      <div class="stat-pill"><i class="fa-solid fa-fire"></i> <span id="statWeekScans">—</span> this week</div>
+      <div class="stat-pill" id="statRatingPill" style="display:none;"><i class="fa-solid fa-star"></i> <span id="statAvgRating">—</span>/5 (<span id="statReviewCount">0</span> reviews)</div>
+    </div>
+
     <main class="grid">
 
       <!-- LEFT: INPUT PANEL -->
@@ -225,6 +231,29 @@
     <section id="breakdown" class="breakdown hidden">
       <div class="section-title">Section Breakdown</div>
       <div id="breakdownGrid" class="breakdown-grid"></div>
+    </section>
+
+    <section id="reviewsSection" class="reviews-section">
+      <div class="section-title">What people are saying</div>
+
+      <div id="reviewsList" class="reviews-list"></div>
+      <div id="reviewsEmpty" class="reviews-empty hidden">No reviews yet — be the first to share your experience.</div>
+
+      <form id="reviewForm" class="review-form">
+        <div class="review-form-row">
+          <input type="text" id="reviewName" placeholder="Your name (optional)" maxlength="40" />
+          <div class="star-picker" id="starPicker">
+            <i class="fa-regular fa-star" data-value="1"></i>
+            <i class="fa-regular fa-star" data-value="2"></i>
+            <i class="fa-regular fa-star" data-value="3"></i>
+            <i class="fa-regular fa-star" data-value="4"></i>
+            <i class="fa-regular fa-star" data-value="5"></i>
+          </div>
+        </div>
+        <textarea id="reviewComment" rows="2" maxlength="500" placeholder="Share your experience with Signal Check..."></textarea>
+        <button type="submit" id="reviewSubmitBtn" class="btn-primary">Submit Review</button>
+        <div id="reviewError" class="error-text"></div>
+      </form>
     </section>
 
     <footer class="site-footer">
