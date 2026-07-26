@@ -70,8 +70,11 @@ main.grid { display: contents; }
   grid-template-columns: 320px 1fr;
   grid-template-areas:
     "header  header"
+    "stats   stats"
     "sidebar results"
-    "sidebar breakdown";
+    "sidebar breakdown"
+    "reviews reviews"
+    "footer  footer";
   column-gap: 28px;
   row-gap: 24px;
   align-items: start;
@@ -82,9 +85,12 @@ main.grid { display: contents; }
     grid-template-columns: 1fr;
     grid-template-areas:
       "header"
+      "stats"
       "sidebar"
       "results"
-      "breakdown";
+      "breakdown"
+      "reviews"
+      "footer";
     padding: 0 16px 56px;
   }
 }
@@ -952,7 +958,7 @@ main.grid { display: contents; }
 
 /* ============ Footer ============ */
 .site-footer {
-  grid-column: 1 / -1;
+  grid-area: footer;
   text-align: center;
   padding: 44px 20px 24px;
 }
@@ -997,7 +1003,7 @@ main.grid { display: contents; }
 
 /* ============ Stats strip ============ */
 .stats-strip {
-  grid-column: 1 / -1;
+  grid-area: stats;
   display: flex;
   gap: 10px;
   justify-content: center;
@@ -1022,7 +1028,7 @@ main.grid { display: contents; }
 
 /* ============ Reviews section ============ */
 .reviews-section {
-  grid-column: 1 / -1;
+  grid-area: reviews;
   margin-top: 32px;
   padding: 28px;
   background: var(--panel);
@@ -1099,6 +1105,15 @@ main.grid { display: contents; }
   flex-wrap: wrap;
   margin-bottom: 12px;
 }
+
+.review-form-row .btn-outline { flex-shrink: 0; white-space: nowrap; }
+
+.otp-status {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+.otp-status-verified { color: var(--green); font-weight: 600; }
 
 .review-form-row input {
   flex: 1;
