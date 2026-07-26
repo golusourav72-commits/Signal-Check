@@ -1,6 +1,7 @@
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
+const rateLimit = require("express-rate-limit");
 const fs = require("fs");
 const path = require("path");
 
@@ -13,16 +14,29 @@ app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(__dirname));
 
+// ---------- Rate limiting ----------
+// Protects the Gemini quota from being burned by repeated/abusive requests.
+// 20 requests per 15 minutes per IP across all /api/ routes.
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests — please wait a few minutes before scanning again." },
+});
+app.use("/api/", apiLimiter);
+
 // ---------- Load rubric.json once at startup ----------
 const RUBRIC = JSON.parse(fs.readFileSync(path.join(__dirname, "rubric.json"), "utf-8"));
 const SECTION_KEYS = RUBRIC.sections.map((s) => s.key);
 
-// ---------- Gemini helper ----------
-async function callGemini(prompt) {
+// ---------- Gemini helper (with retry + exponential backoff on transient errors) ----------
+async function callGemini(prompt, attempt = 1) {
   if (!GEMINI_API_KEY) {
     throw new Error("GEMINI_API_KEY is not set on the server.");
   }
 
+  const MAX_ATTEMPTS = 3;
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
 
   const res = await fetch(url, {
@@ -39,6 +53,17 @@ async function callGemini(prompt) {
 
   if (!res.ok) {
     const errBody = await res.text();
+
+    // 429 (rate limited) and 503 (model overloaded) are transient — retry with backoff.
+    // 400/403/404 etc are not going to fix themselves — fail fast instead.
+    const isTransient = res.status === 429 || res.status === 503;
+    if (isTransient && attempt < MAX_ATTEMPTS) {
+      const delayMs = 500 * 2 ** attempt; // 1s, 2s, 4s
+      console.warn(`Gemini API ${res.status} — retrying attempt ${attempt + 1}/${MAX_ATTEMPTS} after ${delayMs}ms`);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      return callGemini(prompt, attempt + 1);
+    }
+
     throw new Error(`Gemini API error (${res.status}): ${errBody}`);
   }
 
