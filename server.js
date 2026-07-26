@@ -403,13 +403,18 @@ app.get("/api/stats", async (req, res) => {
 app.post("/api/reviews", async (req, res) => {
   if (!db) return res.status(503).json({ error: "Reviews are temporarily unavailable." });
   try {
-    const { name, rating, comment } = req.body || {};
+    const { email, rating, comment } = req.body || {};
     const r = Number(rating);
     if (!r || r < 1 || r > 5) return res.status(400).json({ error: "Rating must be between 1 and 5." });
     if (!comment || !comment.trim()) return res.status(400).json({ error: "A comment is required." });
 
+    const cleanEmail = (email || "").trim().slice(0, 60);
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: "Please enter a valid email, or leave it blank." });
+    }
+
     const doc = {
-      name: (name || "").trim().slice(0, 40) || "Anonymous",
+      email: cleanEmail || null,
       rating: Math.round(r),
       comment: comment.trim().slice(0, 500),
       createdAt: new Date(),
