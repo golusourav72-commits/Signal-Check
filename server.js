@@ -30,6 +30,7 @@ async function connectDB() {
     await client.connect();
     db = client.db("signalcheck");
     await db.collection("reviews").createIndex({ createdAt: -1 });
+    await db.collection("reviews").createIndex({ email: 1 }, { unique: true });
     await db.collection("scans").createIndex({ createdAt: -1 });
     console.log("Connected to MongoDB — reviews and usage stats enabled.");
   } catch (err) {
@@ -37,6 +38,30 @@ async function connectDB() {
   }
 }
 connectDB();
+
+// ---------- Email OTP verification (Gmail-only reviews) ----------
+const nodemailer = require("nodemailer");
+const GMAIL_USER = process.env.GMAIL_USER;
+const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD;
+
+let mailTransporter = null;
+if (GMAIL_USER && GMAIL_APP_PASSWORD) {
+  mailTransporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD },
+  });
+} else {
+  console.warn("GMAIL_USER / GMAIL_APP_PASSWORD not set — email OTP verification is disabled.");
+}
+
+// In-memory OTP store: { email: { code, expiresAt, attempts } }
+// Fine for a single-instance free-tier deploy; codes expire in 10 minutes anyway.
+const otpStore = new Map();
+const OTP_TTL_MS = 10 * 60 * 1000;
+
+function isGmail(email) {
+  return /^[^\s@]+@gmail\.com$/i.test((email || "").trim());
+}
 
 // ---------- Rate limiting ----------
 // Protects the Gemini quota from being burned by repeated/abusive requests.
@@ -399,29 +424,102 @@ app.get("/api/stats", async (req, res) => {
   }
 });
 
+// ---------- POST /api/send-otp ----------
+// Sends a 6-digit code to a Gmail address to prove ownership before reviewing.
+app.post("/api/send-otp", async (req, res) => {
+  if (!mailTransporter) return res.status(503).json({ error: "Email verification is temporarily unavailable." });
+  try {
+    const email = (req.body?.email || "").trim().toLowerCase();
+    if (!isGmail(email)) {
+      return res.status(400).json({ error: "Please enter a valid @gmail.com address." });
+    }
+
+    if (db) {
+      const existing = await db.collection("reviews").findOne({ email });
+      if (existing) {
+        return res.status(409).json({ error: "This Gmail address has already submitted a review." });
+      }
+    }
+
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    otpStore.set(email, { code, expiresAt: Date.now() + OTP_TTL_MS, attempts: 0 });
+
+    await mailTransporter.sendMail({
+      from: `"Signal Check" <${GMAIL_USER}>`,
+      to: email,
+      subject: "Your Signal Check verification code",
+      text: `Your verification code is ${code}. It expires in 10 minutes.`,
+      html: `<p>Your Signal Check verification code is:</p><h2 style="letter-spacing:4px;">${code}</h2><p>This code expires in 10 minutes.</p>`,
+    });
+
+    res.json({ sent: true });
+  } catch (err) {
+    console.error("send-otp error:", err.message);
+    res.status(500).json({ error: "Couldn't send the verification code. Double-check the address and try again." });
+  }
+});
+
+// ---------- POST /api/verify-otp ----------
+app.post("/api/verify-otp", (req, res) => {
+  const email = (req.body?.email || "").trim().toLowerCase();
+  const code = (req.body?.code || "").trim();
+  const entry = otpStore.get(email);
+
+  if (!entry) return res.status(400).json({ error: "Request a new code — none found for this email." });
+  if (Date.now() > entry.expiresAt) {
+    otpStore.delete(email);
+    return res.status(400).json({ error: "That code expired — request a new one." });
+  }
+  entry.attempts += 1;
+  if (entry.attempts > 5) {
+    otpStore.delete(email);
+    return res.status(429).json({ error: "Too many attempts — request a new code." });
+  }
+  if (entry.code !== code) {
+    return res.status(400).json({ error: "Incorrect code." });
+  }
+
+  entry.verified = true;
+  res.json({ verified: true });
+});
+
 // ---------- POST /api/reviews ----------
 app.post("/api/reviews", async (req, res) => {
   if (!db) return res.status(503).json({ error: "Reviews are temporarily unavailable." });
   try {
-    const { email, rating, comment } = req.body || {};
+    const { email: rawEmail, rating, comment } = req.body || {};
+    const email = (rawEmail || "").trim().toLowerCase();
     const r = Number(rating);
+
+    if (!isGmail(email)) return res.status(400).json({ error: "A valid @gmail.com address is required." });
     if (!r || r < 1 || r > 5) return res.status(400).json({ error: "Rating must be between 1 and 5." });
     if (!comment || !comment.trim()) return res.status(400).json({ error: "A comment is required." });
 
-    const cleanEmail = (email || "").trim().slice(0, 60);
-    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      return res.status(400).json({ error: "Please enter a valid email, or leave it blank." });
+    const otpEntry = otpStore.get(email);
+    if (!otpEntry || !otpEntry.verified) {
+      return res.status(403).json({ error: "Please verify your Gmail address with the code first." });
+    }
+
+    // One review per verified email
+    const existing = await db.collection("reviews").findOne({ email });
+    if (existing) {
+      otpStore.delete(email);
+      return res.status(409).json({ error: "This Gmail address has already submitted a review." });
     }
 
     const doc = {
-      email: cleanEmail || null,
+      email,
       rating: Math.round(r),
       comment: comment.trim().slice(0, 500),
       createdAt: new Date(),
     };
     await db.collection("reviews").insertOne(doc);
+    otpStore.delete(email); // one-time use
     res.json({ success: true });
   } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({ error: "This Gmail address has already submitted a review." });
+    }
     console.error("review submit error:", err.message);
     res.status(500).json({ error: "Failed to submit review." });
   }
