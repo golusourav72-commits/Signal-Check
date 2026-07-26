@@ -168,6 +168,57 @@ app.post("/api/analyze-resume", async (req, res) => {
   }
 });
 
+// ---------- POST /api/jd-match ----------
+// Matches the combined profile text against a specific job description.
+app.post("/api/jd-match", async (req, res) => {
+  try {
+    const { jobDescription, profileText } = req.body || {};
+    if (!jobDescription || typeof jobDescription !== "string" || !jobDescription.trim()) {
+      return res.status(400).json({ error: "jobDescription is required." });
+    }
+    if (!profileText || typeof profileText !== "string" || !profileText.trim()) {
+      return res.status(400).json({ error: "No profile data to match against. Fill in at least one pillar first." });
+    }
+
+    const prompt = `
+You are an ATS-style job matcher. Compare a candidate's combined profile text against a specific job description.
+
+JOB DESCRIPTION:
+"""
+${jobDescription.slice(0, 4000)}
+"""
+
+CANDIDATE PROFILE (combined from LinkedIn, resume, and/or GitHub):
+"""
+${profileText.slice(0, 6000)}
+"""
+
+Extract the 10-15 most important skills, tools, and requirements explicitly mentioned or clearly implied in the job description. Check which ones appear in the candidate profile (matched) and which don't (missing).
+
+Return ONLY a valid JSON object with this exact shape, no markdown, no explanation:
+{
+  "match_score": <number 0-10, one decimal allowed>,
+  "matched_keywords": [<string>, ...],
+  "missing_keywords": [<string>, ...],
+  "tailored_fixes": [<string>, <string>, <string>]
+}
+
+"tailored_fixes" should be specific, actionable suggestions referencing this exact job description — e.g. "Add 'Kubernetes' to your skills section since it's a core requirement here", not generic advice.
+`.trim();
+
+    const result = await callGemini(prompt);
+    result.match_score = Number(result.match_score) || 0;
+    result.matched_keywords = Array.isArray(result.matched_keywords) ? result.matched_keywords : [];
+    result.missing_keywords = Array.isArray(result.missing_keywords) ? result.missing_keywords : [];
+    result.tailored_fixes = Array.isArray(result.tailored_fixes) ? result.tailored_fixes.slice(0, 3) : [];
+
+    res.json(result);
+  } catch (err) {
+    console.error("jd-match error:", err.message);
+    res.status(500).json({ error: "Failed to match against the job description." });
+  }
+});
+
 // ---------- POST /api/github-score ----------
 // Rule-based (no AI cost) scoring using GitHub's public REST API.
 app.post("/api/github-score", async (req, res) => {
