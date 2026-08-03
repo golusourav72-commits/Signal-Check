@@ -12,6 +12,10 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
 const MONGODB_URI = process.env.MONGODB_URI;
 
+const app = express();
+app.set('trust proxy', 1);   // 👈 ye line missing thi, Render ke reverse proxy ke liye zaroori
+const PORT = process.env.PORT || 3000;
+
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(__dirname));
