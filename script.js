@@ -1234,7 +1234,7 @@ async function handleSendOtp() {
     if (!res.ok) throw new Error(data.error || "Failed to send code.");
 
     document.getElementById("otpRow").classList.remove("hidden");
-    document.getElementById("otpStatus").textContent = "Code sent — check your inbox.";
+    document.getElementById("otpStatus").textContent = "Code sent — check your Inbox and Spam folder.";
     btn.textContent = "Resend Code";
   } catch (err) {
     errorEl.textContent = err.message || "Couldn't send the code — try again.";
