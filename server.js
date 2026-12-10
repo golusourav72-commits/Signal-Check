@@ -42,18 +42,24 @@ async function connectDB() {
 connectDB();
 
 // ---------- Email OTP verification (Gmail-only reviews) ----------
-const nodemailer = require("nodemailer");
-const GMAIL_USER = process.env.GMAIL_USER;
-const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD;
+// Sent through a Google Apps Script web app over HTTPS, because Render's free
+// plan blocks the SMTP ports that Gmail needs.
+const MAIL_SCRIPT_URL = process.env.MAIL_SCRIPT_URL;
+const MAIL_SCRIPT_SECRET = process.env.MAIL_SCRIPT_SECRET;
+const mailEnabled = Boolean(MAIL_SCRIPT_URL && MAIL_SCRIPT_SECRET);
+if (!mailEnabled) {
+  console.warn("MAIL_SCRIPT_URL / MAIL_SCRIPT_SECRET not set — email OTP verification is disabled.");
+}
 
-let mailTransporter = null;
-if (GMAIL_USER && GMAIL_APP_PASSWORD) {
-  mailTransporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD },
+async function sendOtpEmail(to, code) {
+  const res = await fetch(MAIL_SCRIPT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secret: MAIL_SCRIPT_SECRET, to, code }),
+    signal: AbortSignal.timeout(20000), // fail clearly instead of hanging
   });
-} else {
-  console.warn("GMAIL_USER / GMAIL_APP_PASSWORD not set — email OTP verification is disabled.");
+  const data = await res.json().catch(() => null);
+  if (!data?.ok) throw new Error(data?.error || `Mail script failed (HTTP ${res.status})`);
 }
 
 // In-memory OTP store: { email: { code, expiresAt, attempts } }
@@ -436,7 +442,7 @@ app.get("/api/stats", async (req, res) => {
 // ---------- POST /api/send-otp ----------
 // Sends a 6-digit code to a Gmail address to prove ownership before reviewing.
 app.post("/api/send-otp", async (req, res) => {
-  if (!mailTransporter) return res.status(503).json({ error: "Email verification is temporarily unavailable." });
+  if (!mailEnabled) return res.status(503).json({ error: "Email verification is temporarily unavailable." });
   try {
     const email = (req.body?.email || "").trim().toLowerCase();
     if (!isGmail(email)) {
@@ -453,13 +459,7 @@ app.post("/api/send-otp", async (req, res) => {
     const code = String(Math.floor(100000 + Math.random() * 900000));
     otpStore.set(email, { code, expiresAt: Date.now() + OTP_TTL_MS, attempts: 0 });
 
-    await mailTransporter.sendMail({
-      from: `"Signal Check" <${GMAIL_USER}>`,
-      to: email,
-      subject: "Your Signal Check verification code",
-      text: `Your verification code is ${code}. It expires in 10 minutes.`,
-      html: `<p>Your Signal Check verification code is:</p><h2 style="letter-spacing:4px;">${code}</h2><p>This code expires in 10 minutes.</p>`,
-    });
+    await sendOtpEmail(email, code);
 
     res.json({ sent: true });
   } catch (err) {
