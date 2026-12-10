@@ -1124,18 +1124,11 @@ async function loadStats() {
     if (!res.ok) return;
     const stats = await res.json();
     const show = (id, visible) => document.getElementById(id).classList.toggle("hidden", !visible);
-    const hasScans = stats.totalScans > 0;
-    const hasWeek = stats.scansThisWeek > 0;
     const hasRating = stats.totalReviews >= MIN_REVIEWS_TO_SHOW && stats.avgRating !== null;
-
-    if (hasScans) document.getElementById("statTotalScans").textContent = `${stats.totalScans.toLocaleString()} total scans`;
-    if (hasWeek) document.getElementById("statWeekScans").textContent = `${stats.scansThisWeek.toLocaleString()} this week`;
     if (hasRating) document.getElementById("statAvgRating").textContent = `${stats.avgRating}/5 (${stats.totalReviews} reviews)`;
 
-    show("statTotalPill", hasScans);
-    show("statWeekPill", hasWeek);
     show("statRatingPill", hasRating);
-    show("statsStrip", hasScans || hasWeek || hasRating);
+    show("statsStrip", hasRating);
   } catch (err) {
     // Stats are non-critical — fail silently
   }
