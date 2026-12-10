@@ -12,9 +12,7 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
 const MONGODB_URI = process.env.MONGODB_URI;
 
-const app = express();
-app.set('trust proxy', 1);   // 👈 ye line missing thi, Render ke reverse proxy ke liye zaroori
-const PORT = process.env.PORT || 3000;
+app.set("trust proxy", 1); // needed behind Render's reverse proxy (express-rate-limit)
 
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
@@ -65,6 +63,13 @@ const OTP_TTL_MS = 10 * 60 * 1000;
 
 function isGmail(email) {
   return /^[^\s@]+@gmail\.com$/i.test((email || "").trim());
+}
+
+// "sourav@gmail.com" -> "sou***@gmail.com"
+function maskEmail(email) {
+  if (!email || !email.includes("@")) return "Anonymous";
+  const [local, domain] = email.split("@");
+  return `${local.slice(0, 3)}***@${domain}`;
 }
 
 // ---------- Rate limiting ----------
@@ -534,7 +539,15 @@ app.get("/api/reviews", async (req, res) => {
   if (!db) return res.json({ reviews: [] });
   try {
     const reviews = await db.collection("reviews").find({}).sort({ createdAt: -1 }).limit(20).toArray();
-    res.json({ reviews });
+    // Never send full email addresses to the browser.
+    res.json({
+      reviews: reviews.map(({ email, rating, comment, createdAt }) => ({
+        name: maskEmail(email),
+        rating,
+        comment,
+        createdAt,
+      })),
+    });
   } catch (err) {
     console.error("reviews fetch error:", err.message);
     res.status(500).json({ error: "Failed to load reviews." });

@@ -3,20 +3,20 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Signal Check — Free LinkedIn Profile Analyzer & Score Checker</title>
-<meta name="description" content="Get an instant, AI-powered analysis of your LinkedIn profile. Signal Check scores your headline, About, experience, skills, and more — with specific fixes to improve recruiter visibility." />
-<meta name="keywords" content="linkedin profile analysis, linkedin profile checker, linkedin score, linkedin profile optimizer, ats keyword match, resume analyzer" />
+<title>Career Profile Score: LinkedIn + Resume + GitHub | Signal Check</title>
+<meta name="description" content="Free AI-powered Career Profile Score. Check your LinkedIn profile, resume and GitHub together and get specific fixes for your target role." />
+<meta name="keywords" content="career profile score, resume analyzer, linkedin profile checker, github profile score, ats keyword match" />
 <meta name="robots" content="index, follow" />
 <link rel="canonical" href="https://linkedin-profile-analysis-mpnp.onrender.com/" />
 
 <!-- Open Graph / social preview -->
 <meta property="og:type" content="website" />
-<meta property="og:title" content="Signal Check — Free LinkedIn Profile Analyzer" />
-<meta property="og:description" content="Instant, AI-powered LinkedIn profile scoring with section-by-section fixes to boost recruiter visibility." />
+<meta property="og:title" content="Career Profile Score: LinkedIn + Resume + GitHub" />
+<meta property="og:description" content="Free AI-powered Career Profile Score. Check your LinkedIn profile, resume and GitHub together and get specific fixes for your target role." />
 <meta property="og:url" content="https://linkedin-profile-analysis-mpnp.onrender.com/" />
 <meta name="twitter:card" content="summary" />
-<meta name="twitter:title" content="Signal Check — Free LinkedIn Profile Analyzer" />
-<meta name="twitter:description" content="Instant, AI-powered LinkedIn profile scoring with section-by-section fixes to boost recruiter visibility." />
+<meta name="twitter:title" content="Career Profile Score: LinkedIn + Resume + GitHub" />
+<meta name="twitter:description" content="Free AI-powered Career Profile Score. Check your LinkedIn profile, resume and GitHub together and get specific fixes for your target role." />
 
 <script type="application/ld+json">
 {
@@ -25,7 +25,7 @@
   "name": "Signal Check",
   "applicationCategory": "BusinessApplication",
   "operatingSystem": "Any",
-  "description": "AI-powered LinkedIn profile analyzer that scores your headline, About, experience, skills, and more, with specific fixes to improve recruiter visibility.",
+  "description": "Free AI-powered Career Profile Score. Check your LinkedIn profile, resume and GitHub together and get specific fixes for your target role.",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
 </script>
@@ -48,12 +48,16 @@
       </div>
       <h1>Signal Check</h1>
       <p class="subtitle">Scan your LinkedIn profile, resume, and GitHub activity together. Get one combined Career Profile Score — what's strong, what's leaking signal, and exactly how to fix it.</p>
+      <div class="hero-actions">
+        <button type="button" id="sampleBtn" class="btn-sample"><i class="fa-solid fa-eye"></i> See a sample report</button>
+        <span class="hero-note">No upload needed</span>
+      </div>
     </header>
 
     <div id="statsStrip" class="stats-strip hidden">
-      <div class="stat-pill"><i class="fa-solid fa-bolt"></i> <span id="statTotalScans">—</span> total scans</div>
-      <div class="stat-pill"><i class="fa-solid fa-fire"></i> <span id="statWeekScans">—</span> this week</div>
-      <div class="stat-pill" id="statRatingPill" style="display:none;"><i class="fa-solid fa-star"></i> <span id="statAvgRating">—</span>/5 (<span id="statReviewCount">0</span> reviews)</div>
+      <div class="stat-pill hidden" id="statTotalPill"><i class="fa-solid fa-bolt"></i> <span id="statTotalScans"></span></div>
+      <div class="stat-pill hidden" id="statWeekPill"><i class="fa-solid fa-fire"></i> <span id="statWeekScans"></span></div>
+      <div class="stat-pill hidden" id="statRatingPill"><i class="fa-solid fa-star"></i> <span id="statAvgRating"></span></div>
     </div>
 
     <main class="grid">
@@ -78,6 +82,7 @@
               <button class="btn-outline" id="chooseFileBtn">Choose file</button>
               <input type="file" id="pdfInput" accept="application/pdf" hidden />
             </div>
+            <p class="privacy-note"><i class="fa-solid fa-lock"></i> <span>Your PDF stays in your browser. Its text goes to our server and Google's Gemini AI. We don't save it, but Google may keep it, use it to improve its products and have people review it. <a href="#privacy">Details</a></span></p>
 
             <div class="progress-row">
               <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
@@ -102,6 +107,7 @@
               <button class="btn-outline" id="chooseResumeBtn">Choose file</button>
               <input type="file" id="resumePdfInput" accept="application/pdf" hidden />
             </div>
+            <p class="privacy-note"><i class="fa-solid fa-lock"></i> <span>Your PDF stays in your browser. Its text goes to our server and Google's Gemini AI. We don't save it, but Google may keep it, use it to improve its products and have people review it. <a href="#privacy">Details</a></span></p>
 
             <div class="progress-row">
               <div class="progress-track"><div class="progress-fill" id="resumeProgressFill"></div></div>
@@ -138,10 +144,11 @@
 
         <button id="runScanBtn" class="btn-primary" disabled>Run Full Scan</button>
         <div class="secondary-actions">
-          <button id="exampleBtn" type="button" class="btn-ghost"><i class="fa-solid fa-wand-magic-sparkles"></i> Try example</button>
+          <button id="exampleBtn" type="button" class="btn-ghost"><i class="fa-solid fa-wand-magic-sparkles"></i> Fill example data</button>
           <button id="clearBtn" type="button" class="btn-ghost"><i class="fa-solid fa-rotate-left"></i> Clear</button>
         </div>
         <div id="formError" class="error-text"></div>
+        <div id="wakeNotice" class="wake-notice hidden" role="status">This is taking longer than usual. The free server may be waking up, which can take about a minute.</div>
 
         <div class="history-panel" id="historyPanel">
           <div class="section-title">Scan History</div>
@@ -158,6 +165,10 @@
 
         <div id="resultsLoading" class="results-loading hidden">
           Analyzing signal strength...
+        </div>
+
+        <div id="sampleBanner" class="sample-banner hidden">
+          <strong>Sample report.</strong> Made-up student profile, not a real scan. Add your own details to get yours.
         </div>
 
         <div id="resultsActions" class="results-actions hidden">
@@ -182,14 +193,14 @@
             </svg>
             <div class="gauge-label">
               <div class="gauge-score-row">
-                <span id="gaugeScore" class="gauge-score">0</span><span class="gauge-score-max">/100</span>
+                <span id="gaugeScore" class="gauge-score"></span><span class="gauge-score-max">/100</span>
               </div>
               <div class="gauge-caption">Career Score</div>
             </div>
           </div>
 
           <div class="gauge-status">
-            <div id="gaugeStatusLabel" class="gauge-status-label">—</div>
+            <div id="gaugeStatusLabel" class="gauge-status-label"></div>
             <div id="gaugeStars" class="gauge-stars"></div>
           </div>
 
@@ -202,7 +213,7 @@
             <div class="section-title">ATS Keyword Match — <span id="atsRoleLabel">SDE Roles</span></div>
             <div class="ats-match-bar-row">
               <div class="score-bar-track"><div class="score-bar-fill" id="atsMatchFill"></div></div>
-              <span class="ats-match-pct" id="atsMatchPct">0%</span>
+              <span class="ats-match-pct" id="atsMatchPct"></span>
             </div>
             <div class="keyword-chips" id="atsMatched"></div>
             <div class="ats-missing-label">Missing keywords worth adding:</div>
@@ -213,7 +224,7 @@
             <div class="section-title">Job Description Match</div>
             <div class="ats-match-bar-row">
               <div class="score-bar-track"><div class="score-bar-fill" id="jdMatchFill"></div></div>
-              <span class="ats-match-pct" id="jdMatchPct">0%</span>
+              <span class="ats-match-pct" id="jdMatchPct"></span>
             </div>
             <div class="keyword-chips" id="jdMatched"></div>
             <div class="ats-missing-label">Missing from your profile:</div>
@@ -233,13 +244,51 @@
       <div id="breakdownGrid" class="breakdown-grid"></div>
     </section>
 
-    <section id="reviewsSection" class="reviews-section">
-      <div class="section-title">What people are saying</div>
+    <section class="info-section">
+      <h2>How it works</h2>
+      <ol class="how-steps">
+        <li><strong>Add your profile.</strong> Upload your LinkedIn or resume PDF, type the sections in, or enter your GitHub username.</li>
+        <li><strong>Pick a target role.</strong> Choose the kind of job you want, and paste a job description if you have one.</li>
+        <li><strong>Get your score.</strong> See your Career Profile Score, priority fixes, ATS keyword match and suggested rewrites.</li>
+      </ol>
 
-      <div id="reviewsList" class="reviews-list"></div>
-      <div id="reviewsEmpty" class="reviews-empty hidden">No reviews yet — be the first to share your experience.</div>
+      <h2>Frequently asked questions</h2>
+      <details class="faq-item">
+        <summary>Is Signal Check free?</summary>
+        <p>Yes. There is no sign-up and no payment.</p>
+      </details>
+      <details class="faq-item">
+        <summary>Do I need all three: LinkedIn, resume and GitHub?</summary>
+        <p>No. Use any one, two or all three. The combined score is reweighted to match what you give it.</p>
+      </details>
+      <details class="faq-item">
+        <summary>How is the score calculated?</summary>
+        <p>LinkedIn counts for 40%, resume 40% and GitHub 20%. Gemini AI reviews the LinkedIn and resume sections for your target role. The GitHub score comes from fixed rules on public data: profile details, number of repos, descriptions, recent pushes and languages.</p>
+      </details>
+      <details class="faq-item">
+        <summary>How do I get my LinkedIn profile as a PDF?</summary>
+        <p>Open your profile on LinkedIn, choose More, then Save to PDF.</p>
+      </details>
+      <details class="faq-item">
+        <summary>Is the score what recruiters will see?</summary>
+        <p>No. It is an automated estimate to help you find weak spots. It does not predict interviews or offers.</p>
+      </details>
+      <details class="faq-item" id="privacy">
+        <summary>What happens to my files and data?</summary>
+        <p>Your PDF file is read inside your browser and is never uploaded. The text taken from it (up to 6,000 characters), anything you type and any job description are sent to our server and then to Google's Gemini API. Email addresses and phone numbers in common formats are removed from PDF text first, but your name and other details remain.</p>
+        <p>We do not save your profile or resume text in our database. We record only the time of a scan and which parts were used. Your score history stays in this browser.</p>
+        <p>Google's handling is separate from ours. Under the <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Gemini API terms</a> for free usage, Google may use submitted content to improve its products and human reviewers may read it. We cannot delete it from Google. Remove anything you don't want shared.</p>
+        <p>If you leave a review, we store your Gmail address, rating and comment. Only a shortened form of the address is shown.</p>
+      </details>
+    </section>
+
+    <section id="reviewsSection" class="reviews-section">
+      <div class="section-title" id="reviewsTitle">Used Signal Check? Leave a review</div>
+
+      <div id="reviewsList" class="reviews-list hidden"></div>
 
       <form id="reviewForm" class="review-form">
+        <p class="review-why">To keep reviews real, we email a one-time code to your Gmail: one review per address. We store your address and show only part of it.</p>
         <div class="review-form-row">
           <input type="email" id="reviewEmail" placeholder="Your Gmail (required) — e.g. you@gmail.com" maxlength="60" required />
           <button type="button" id="sendOtpBtn" class="btn-outline">Send Code</button>

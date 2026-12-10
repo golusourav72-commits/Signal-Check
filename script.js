@@ -9,6 +9,9 @@ const ICONS = {
 };
 
 const BACKEND_URL = ""; // change to your deployed backend URL in production
+const SITE_HOST = "linkedin-profile-analysis-mpnp.onrender.com";
+const SITE_URL = `https://${SITE_HOST}`;
+const MIN_REVIEWS_TO_SHOW = 3;
 
 const EXAMPLE_PROFILE = {
   headline: "Aspiring SDE | DSA & System Design | MERN Stack | Building CoreDevs India",
@@ -33,6 +36,109 @@ let profileData = {};
 let resumeData = {};
 let githubResult = null;
 let lastResult = null; // combined result across all filled pillars
+let showingSample = false;
+
+// ---------- Sample report (made-up data, runs fully in the browser) ----------
+const SAMPLE_PROFILE = {
+  headline: "Computer Science Student | Java | Web Development",
+  about: "I am a computer science student who likes building web apps and learning new things. Looking for internships.",
+  experience: "Web Development Intern. Worked on the company website and fixed bugs.",
+  education: "B.Tech, Computer Science & Engineering (2025–2029)",
+  skills: "Java, HTML, CSS, JavaScript, Git",
+  featured: "Library management system, a college mini project.",
+};
+
+const sec = (score, issue, strength, rewrite = null) => ({
+  score,
+  issues: issue ? [issue] : [],
+  strengths: strength ? [strength] : [],
+  rewrite_suggestion: rewrite,
+});
+
+const SAMPLE_RESULT = {
+  linkedin: {
+    overall_score: 5.8,
+    top_3_priority_fixes: [
+      "Add measurable results to your internship, such as pages shipped or bugs fixed.",
+      "Rewrite the headline to name your target role and strongest stack.",
+      "Add GitHub or live demo links to your projects.",
+    ],
+    sections: {
+      headline: sec(6, "Does not name a target role.", "Lists a core language.", "Aspiring SDE | Java & JavaScript | Building web apps"),
+      about: sec(5, "Too short and general.", "States that you want an internship."),
+      experience: sec(5, "No numbers or specific contribution.", "Shows real internship exposure."),
+      education: sec(8, null, "Degree and years are clear."),
+      skills: sec(6.5, "Missing data structures and a backend framework.", "Relevant web basics."),
+      featured: sec(4, "No links or tech stack.", "Mentions a project."),
+    },
+  },
+  resume: {
+    overall_score: 6.2,
+    top_3_priority_fixes: [
+      "Start each bullet with an action verb and end it with a result.",
+      "Name the tech stack for every project.",
+      "Replace the general summary with one aimed at SDE internships.",
+    ],
+    sections: {
+      summary: sec(5.5, "Could apply to any student.", null),
+      experience: sec(6, "Duties are listed without outcomes.", "Internship is included."),
+      projects: sec(5.5, "No stack or links.", "Has a complete project."),
+      education: sec(8, null, "Clear and complete."),
+      skills: sec(6.5, "No databases listed.", "Easy to scan."),
+    },
+  },
+  github: {
+    score: 6,
+    publicRepos: 5,
+    followers: 4,
+    topLanguages: ["Java", "JavaScript", "HTML"],
+    issues: ["Many repos are missing descriptions. Add a one-line summary to each."],
+    strengths: ["Active with commits in the last 90 days."],
+  },
+};
+
+function showSampleReport() {
+  document.getElementById("targetRoleSelect").value = "sde";
+  document.getElementById("resultsEmpty").classList.add("hidden");
+  document.getElementById("formError").textContent = "";
+  renderCombinedResults(SAMPLE_RESULT, true);
+  document.querySelector(".results-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function hideSampleReport() {
+  if (!showingSample) return;
+  showingSample = false;
+  lastResult = null;
+  githubResult = null;
+  ["sampleBanner", "resultsContent", "breakdown"].forEach((id) => document.getElementById(id).classList.add("hidden"));
+  document.getElementById("resultsEmpty").classList.remove("hidden");
+}
+
+// ---------- "Server is waking up" notice for slow requests ----------
+let slowRequests = 0;
+async function apiFetch(url, options) {
+  let slow = false;
+  const timer = setTimeout(() => {
+    slow = true;
+    slowRequests++;
+    document.getElementById("wakeNotice").classList.remove("hidden");
+  }, 8000);
+  try {
+    return await fetch(url, options);
+  } finally {
+    clearTimeout(timer);
+    if (slow && --slowRequests === 0) document.getElementById("wakeNotice").classList.add("hidden");
+  }
+}
+
+// ---------- Strip contact details before PDF text leaves the browser ----------
+function redactContacts(text) {
+  return text
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[email removed]")
+    .replace(/(\+\d{1,3}[\s-]?)?(\(\d{3}\)|\b\d{3})[\s-]\d{3}[\s-]\d{4}\b/g, "[phone removed]")
+    .replace(/(\+91[\s-]?|\b0)?\b[6-9]\d{4}[\s-]?\d{5}\b/g, "[phone removed]")
+    .replace(/\+\d{1,3}[\s-]?\d{7,12}\b/g, "[phone removed]");
+}
 
 // ---------- Init ----------
 async function init() {
@@ -286,7 +392,7 @@ async function extractPdfText(file) {
     const content = await page.getTextContent();
     rawText += content.items.map((it) => it.str).join(" ") + "\n";
   }
-  return rawText.slice(0, 6000);
+  return redactContacts(rawText).slice(0, 6000);
 }
 
 // ---------- PDF upload + parse: LinkedIn ----------
@@ -297,7 +403,7 @@ async function handlePdfUpload(file) {
 
   try {
     const rawText = await extractPdfText(file);
-    const res = await fetch(`${BACKEND_URL}/api/parse-pdf`, {
+    const res = await apiFetch(`${BACKEND_URL}/api/parse-pdf`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ rawText, mode: "linkedin" }),
@@ -326,7 +432,7 @@ async function handleResumePdfUpload(file) {
 
   try {
     const rawText = await extractPdfText(file);
-    const res = await fetch(`${BACKEND_URL}/api/parse-pdf`, {
+    const res = await apiFetch(`${BACKEND_URL}/api/parse-pdf`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ rawText, mode: "resume" }),
@@ -354,6 +460,8 @@ async function runFullScan() {
   btn.disabled = true;
   btn.textContent = "Scanning...";
   errorEl.textContent = "";
+  hideSampleReport();
+  document.getElementById("resultsActions").classList.add("hidden");
 
   document.getElementById("resultsEmpty").classList.add("hidden");
   document.getElementById("resultsContent").classList.add("hidden");
@@ -367,21 +475,21 @@ async function runFullScan() {
 
   const jobs = {};
   if (linkedinFilled) {
-    jobs.linkedin = fetch(`${BACKEND_URL}/api/analyze`, {
+    jobs.linkedin = apiFetch(`${BACKEND_URL}/api/analyze`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...profileData, targetRole }),
     }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("linkedin analyze failed"))));
   }
   if (resumeFilled) {
-    jobs.resume = fetch(`${BACKEND_URL}/api/analyze-resume`, {
+    jobs.resume = apiFetch(`${BACKEND_URL}/api/analyze-resume`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...resumeData, targetRole }),
     }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("resume analyze failed"))));
   }
   if (githubUsername) {
-    jobs.github = fetch(`${BACKEND_URL}/api/github-score`, {
+    jobs.github = apiFetch(`${BACKEND_URL}/api/github-score`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username: githubUsername }),
@@ -389,7 +497,7 @@ async function runFullScan() {
   }
   const jdText = (document.getElementById("jdInput")?.value || "").trim();
   if (jdText && (linkedinFilled || resumeFilled)) {
-    jobs.jd = fetch(`${BACKEND_URL}/api/jd-match`, {
+    jobs.jd = apiFetch(`${BACKEND_URL}/api/jd-match`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ jobDescription: jdText, profileText: getCombinedProfileText() }),
@@ -424,7 +532,9 @@ async function runFullScan() {
 }
 
 // ---------- Render combined results across all scanned pillars ----------
-function renderCombinedResults(pillars) {
+function renderCombinedResults(pillars, isSample = false) {
+  showingSample = isSample;
+  document.getElementById("sampleBanner").classList.toggle("hidden", !isSample);
   lastResult = pillars;
   githubResult = pillars.github || null;
   document.getElementById("resultsLoading").classList.add("hidden");
@@ -433,7 +543,8 @@ function renderCombinedResults(pillars) {
   resultsContent.classList.remove("fade-in");
   void resultsContent.offsetWidth; // restart animation on repeated scans
   resultsContent.classList.add("fade-in");
-  document.getElementById("resultsActions").classList.remove("hidden");
+  // Copy / share / download are for real scans only
+  document.getElementById("resultsActions").classList.toggle("hidden", isSample);
 
   const weights = RUBRIC.pillarWeights || { linkedin: 0.4, resume: 0.4, github: 0.2 };
   const scoreOf = { linkedin: pillars.linkedin?.overall_score, resume: pillars.resume?.overall_score, github: pillars.github?.score };
@@ -483,13 +594,13 @@ function renderCombinedResults(pillars) {
 
   // ---- Breakdown grid: accumulate cards from every scanned pillar ----
   document.getElementById("breakdownGrid").innerHTML = "";
-  if (pillars.linkedin) appendBreakdownCards("LinkedIn", "fa-brands fa-linkedin", RUBRIC.sections, pillars.linkedin.sections || {}, ruleChecks(profileData));
+  if (pillars.linkedin) appendBreakdownCards("LinkedIn", "fa-brands fa-linkedin", RUBRIC.sections, pillars.linkedin.sections || {}, ruleChecks(isSample ? SAMPLE_PROFILE : profileData));
   if (pillars.resume) appendBreakdownCards("Resume", "fa-solid fa-file-lines", RUBRIC.resumeSections, pillars.resume.sections || {}, null);
   if (pillars.github) appendGithubCard(pillars.github);
 
   renderAtsMatch();
   renderJdMatch(pillars.jd || null);
-  saveScanToHistory(Math.round(score));
+  if (!isSample) saveScanToHistory(Math.round(score));
 }
 
 // ---------- Pillar sub-score badges above the combined gauge ----------
@@ -560,6 +671,7 @@ function animateScoreCountUp(target) {
 
 // ---------- ATS keyword match, using rubric.json's targetRoleKeywords ----------
 function getCombinedProfileText() {
+  if (showingSample) return [...Object.values(SAMPLE_PROFILE), ...SAMPLE_RESULT.github.topLanguages].join(" ");
   return [...Object.values(profileData), ...Object.values(resumeData), ...(githubResult?.topLanguages || [])]
     .filter(Boolean)
     .join(" ");
@@ -728,6 +840,7 @@ function appendGithubCard(github) {
 
 // ---------- Clear form ----------
 function clearForm() {
+  hideSampleReport();
   RUBRIC.sections.forEach((s) => (profileData[s.key] = ""));
   RUBRIC.resumeSections.forEach((s) => (resumeData[s.key] = ""));
   renderForm();
@@ -755,6 +868,7 @@ function clearForm() {
 
 // ---------- Load example profile ----------
 function loadExample() {
+  hideSampleReport();
   RUBRIC.sections.forEach((s) => (profileData[s.key] = EXAMPLE_PROFILE[s.key] || ""));
   RUBRIC.resumeSections.forEach((s) => (resumeData[s.key] = EXAMPLE_RESUME[s.key] || ""));
   document.getElementById("githubUsernameInput").value = EXAMPLE_GITHUB_USERNAME;
@@ -788,6 +902,8 @@ function copyResults() {
     text += `${i + 1}. ${li.textContent}\n`;
   });
 
+  text += `\nCheck your own score: ${SITE_URL}\n`;
+
   navigator.clipboard
     .writeText(text)
     .then(() => {
@@ -801,12 +917,20 @@ function copyResults() {
 
 // ---------- Download report as PDF ----------
 function downloadReport() {
-  if (!lastResult || !window.jspdf) return;
+  if (!lastResult || showingSample || !window.jspdf) return;
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
   const marginX = 14;
   const pageWidth = doc.internal.pageSize.getWidth() - marginX * 2;
+  const pageHeight = doc.internal.pageSize.getHeight();
   let y = 20;
+  // Start a new page if the next block would run into the footer
+  const ensureSpace = (needed) => {
+    if (y + needed > pageHeight - 22) {
+      doc.addPage();
+      y = 20;
+    }
+  };
 
   doc.setFontSize(18);
   doc.text("Signal Check — Career Profile Report", marginX, y);
@@ -828,11 +952,13 @@ function downloadReport() {
   doc.setFontSize(11);
   document.querySelectorAll("#priorityList li").forEach((li, i) => {
     const lines = doc.splitTextToSize(`${i + 1}. ${li.textContent}`, pageWidth);
+    ensureSpace(lines.length * 6);
     doc.text(lines, marginX, y);
     y += lines.length * 6 + 2;
   });
 
   y += 6;
+  ensureSpace(20);
   doc.setFontSize(14);
   doc.text("Section Scores", marginX, y);
   y += 8;
@@ -841,6 +967,7 @@ function downloadReport() {
     RUBRIC.sections.forEach((s) => {
       const sec = (lastResult.linkedin.sections || {})[s.key];
       if (sec && sec.score !== undefined) {
+        ensureSpace(7);
         doc.text(`[LinkedIn] ${s.label}: ${Math.round(sec.score * 10)}/100`, marginX, y);
         y += 7;
       }
@@ -850,14 +977,26 @@ function downloadReport() {
     RUBRIC.resumeSections.forEach((s) => {
       const sec = (lastResult.resume.sections || {})[s.key];
       if (sec && sec.score !== undefined) {
+        ensureSpace(7);
         doc.text(`[Resume] ${s.label}: ${Math.round(sec.score * 10)}/100`, marginX, y);
         y += 7;
       }
     });
   }
   if (lastResult.github) {
+    ensureSpace(7);
     doc.text(`[GitHub] Profile & Activity: ${Math.round((lastResult.github.score || 0) * 10)}/100`, marginX, y);
     y += 7;
+  }
+
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(200);
+    doc.line(marginX, pageHeight - 16, marginX + pageWidth, pageHeight - 16);
+    doc.setFontSize(10);
+    doc.setTextColor(10, 102, 194);
+    doc.textWithLink(`Signal Check | Get your score: ${SITE_HOST}`, marginX, pageHeight - 10, { url: SITE_URL });
   }
 
   doc.save("signal-check-career-report.pdf");
@@ -930,6 +1069,7 @@ function shareResultAsImage() {
   const shareFixes = [...document.querySelectorAll("#priorityList li")].slice(0, 3).map((li) => li.textContent);
   shareFixes.forEach((fix, i) => {
     const lines = wrapCanvasText(ctx, `${i + 1}. ${fix}`, 400);
+    if (y + (lines.length - 1) * 20 > H - 105) return;
     lines.forEach((line) => {
       ctx.fillText(line, 300, y);
       y += 20;
@@ -937,9 +1077,11 @@ function shareResultAsImage() {
     y += 8;
   });
 
-  ctx.font = "400 12px Arial";
-  ctx.fillStyle = "#8A97A3";
-  ctx.fillText("Generated with Signal Check", 76, H - 60);
+  ctx.font = "700 15px Arial";
+  ctx.fillStyle = "#0A66C2";
+  ctx.fillText("Signal Check | Get your free score:", 76, H - 80);
+  ctx.font = "400 14px Arial";
+  ctx.fillText(SITE_HOST, 76, H - 58);
 
   const link = document.createElement("a");
   link.download = "signal-check-result.png";
@@ -981,17 +1123,19 @@ async function loadStats() {
     const res = await fetch(`${BACKEND_URL}/api/stats`);
     if (!res.ok) return;
     const stats = await res.json();
-    if (stats.totalScans === null) return; // DB not configured — keep strip hidden
+    const show = (id, visible) => document.getElementById(id).classList.toggle("hidden", !visible);
+    const hasScans = stats.totalScans > 0;
+    const hasWeek = stats.scansThisWeek > 0;
+    const hasRating = stats.totalReviews >= MIN_REVIEWS_TO_SHOW && stats.avgRating !== null;
 
-    document.getElementById("statsStrip").classList.remove("hidden");
-    document.getElementById("statTotalScans").textContent = stats.totalScans.toLocaleString();
-    document.getElementById("statWeekScans").textContent = stats.scansThisWeek.toLocaleString();
+    if (hasScans) document.getElementById("statTotalScans").textContent = `${stats.totalScans.toLocaleString()} total scans`;
+    if (hasWeek) document.getElementById("statWeekScans").textContent = `${stats.scansThisWeek.toLocaleString()} this week`;
+    if (hasRating) document.getElementById("statAvgRating").textContent = `${stats.avgRating}/5 (${stats.totalReviews} reviews)`;
 
-    if (stats.totalReviews > 0) {
-      document.getElementById("statRatingPill").style.display = "";
-      document.getElementById("statAvgRating").textContent = stats.avgRating;
-      document.getElementById("statReviewCount").textContent = stats.totalReviews;
-    }
+    show("statTotalPill", hasScans);
+    show("statWeekPill", hasWeek);
+    show("statRatingPill", hasRating);
+    show("statsStrip", hasScans || hasWeek || hasRating);
   } catch (err) {
     // Stats are non-critical — fail silently
   }
@@ -1013,28 +1157,16 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
-// ---------- Mask an email for public display, e.g. "sourav***@gmail.com" ----------
-function maskEmail(email) {
-  if (!email || !email.includes("@")) return "Anonymous";
-  const [local, domain] = email.split("@");
-  const visible = local.slice(0, Math.min(3, local.length));
-  return `${visible}***@${domain}`;
-}
-
 async function loadReviews() {
   try {
     const res = await fetch(`${BACKEND_URL}/api/reviews`);
     if (!res.ok) return;
     const { reviews } = await res.json();
     const listEl = document.getElementById("reviewsList");
-    const emptyEl = document.getElementById("reviewsEmpty");
-
-    if (!reviews || !reviews.length) {
-      emptyEl.classList.remove("hidden");
-      listEl.innerHTML = "";
-      return;
-    }
-    emptyEl.classList.add("hidden");
+    const enough = Array.isArray(reviews) && reviews.length >= MIN_REVIEWS_TO_SHOW;
+    listEl.classList.toggle("hidden", !enough);
+    document.getElementById("reviewsTitle").textContent = enough ? "What people are saying" : "Used Signal Check? Leave a review";
+    if (!enough) return;
     listEl.innerHTML = reviews
       .map((r) => {
         const stars = Array.from({ length: 5 }, (_, i) => (i < r.rating ? "★" : "☆")).join("");
@@ -1042,7 +1174,7 @@ async function loadReviews() {
         return `<div class="review-card">
           <div class="review-card-head">
             <span class="review-stars">${stars}</span>
-            <span class="review-name">${escapeHtml(maskEmail(r.email))}</span>
+            <span class="review-name">${escapeHtml(r.name)}</span>
             <span class="review-date">${date}</span>
           </div>
           <p class="review-comment">${escapeHtml(r.comment)}</p>
@@ -1100,7 +1232,7 @@ async function handleSendOtp() {
   btn.disabled = true;
   btn.textContent = "Sending...";
   try {
-    const res = await fetch(`${BACKEND_URL}/api/send-otp`, {
+    const res = await apiFetch(`${BACKEND_URL}/api/send-otp`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
@@ -1135,7 +1267,7 @@ async function handleVerifyOtp() {
   btn.disabled = true;
   btn.textContent = "Verifying...";
   try {
-    const res = await fetch(`${BACKEND_URL}/api/verify-otp`, {
+    const res = await apiFetch(`${BACKEND_URL}/api/verify-otp`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, code }),
@@ -1186,7 +1318,7 @@ async function submitReview(e) {
   btn.textContent = "Submitting...";
 
   try {
-    const res = await fetch(`${BACKEND_URL}/api/reviews`, {
+    const res = await apiFetch(`${BACKEND_URL}/api/reviews`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, rating: selectedRating, comment }),
@@ -1227,6 +1359,11 @@ function bindEvents() {
   document.getElementById("runScanBtn").addEventListener("click", runFullScan);
   document.getElementById("clearBtn").addEventListener("click", clearForm);
   document.getElementById("exampleBtn").addEventListener("click", loadExample);
+  document.getElementById("sampleBtn").addEventListener("click", showSampleReport);
+  // "Details" links open the privacy answer, not just scroll to it
+  document.querySelectorAll('a[href="#privacy"]').forEach((a) =>
+    a.addEventListener("click", () => (document.getElementById("privacy").open = true))
+  );
   document.getElementById("copyBtn").addEventListener("click", copyResults);
   document.getElementById("downloadBtn").addEventListener("click", downloadReport);
   document.getElementById("shareBtn").addEventListener("click", shareResultAsImage);
