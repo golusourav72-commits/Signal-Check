@@ -157,6 +157,7 @@ app.post("/api/parse-pdf", async (req, res) => {
     const prompt = `
 You are given raw text extracted from a ${sourceLabel}.
 Extract the following sections from it: ${keys.join(", ")}.
+${isResume ? "" : 'The "featured" key means projects or featured work. Fill it with any projects the text mentions, without inventing details or links.'}
 
 Return ONLY a valid JSON object with exactly these keys: ${keys.join(", ")}.
 Each value should be a plain string (use "" if a section isn't found in the text).

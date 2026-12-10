@@ -46,7 +46,7 @@
       "label": "Featured / Projects",
       "icon": "folder",
       "multiline": true,
-      "placeholder": "List project titles + one-line descriptions + links"
+      "placeholder": "Not in LinkedIn's PDF. Paste project titles, one-line descriptions and links"
     }
   ],
   "resumeSections": [
