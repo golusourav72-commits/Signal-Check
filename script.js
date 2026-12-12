@@ -395,6 +395,30 @@ async function extractPdfText(file) {
   return redactContacts(rawText).slice(0, 6000);
 }
 
+// ---------- Resume file reading: PDF, Word, text or image ----------
+async function extractResumeText(file, ext) {
+  if (ext === "pdf") return extractPdfText(file);
+  const text =
+    ext === "docx"
+      ? (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value
+      : await file.text();
+  return redactContacts(text).slice(0, 6000);
+}
+
+// Shrinks the image and converts it to JPEG so the request stays under the server's 2MB limit
+async function imageToBase64(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff"; // transparent PNGs would otherwise turn black
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
+
 // ---------- PDF upload + parse: LinkedIn ----------
 async function handlePdfUpload(file) {
   const uploadTitle = document.getElementById("uploadTitle");
@@ -431,13 +455,26 @@ async function handleResumePdfUpload(file) {
   document.getElementById("formError").textContent = "";
 
   try {
-    const rawText = await extractPdfText(file);
+    const ext = file.name.split(".").pop().toLowerCase();
+    let payload;
+    if (["jpg", "jpeg", "png", "webp"].includes(ext)) {
+      payload = { image: await imageToBase64(file) };
+    } else if (["pdf", "docx", "txt"].includes(ext)) {
+      const rawText = await extractResumeText(file, ext);
+      if (!rawText.trim()) throw new Error("No text found. If it's a scanned resume, upload it as an image.");
+      payload = { rawText };
+    } else {
+      throw new Error("Use a PDF, DOCX, TXT, JPG, PNG or WebP file.");
+    }
     const res = await apiFetch(`${BACKEND_URL}/api/parse-pdf`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rawText, mode: "resume" }),
+      body: JSON.stringify({ ...payload, mode: "resume" }),
     });
-    if (!res.ok) throw new Error("Backend error");
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.error || `Server error (${res.status})`);
+    }
     const parsed = await res.json();
 
     RUBRIC.resumeSections.forEach((s) => {
@@ -447,9 +484,9 @@ async function handleResumePdfUpload(file) {
     updateRunButtonState();
     uploadTitle.textContent = `Loaded: ${file.name}`;
   } catch (err) {
-    uploadTitle.textContent = "Upload resume PDF";
+    uploadTitle.textContent = "Upload resume";
     document.getElementById("formError").textContent =
-      "Couldn't parse that resume PDF. Fill sections in manually below instead.";
+      `Couldn't read that resume. ${err.message}`;
   }
 }
 
@@ -854,7 +891,7 @@ function clearForm() {
   updateRunButtonState();
 
   document.getElementById("uploadTitle").textContent = "Upload LinkedIn PDF export";
-  document.getElementById("resumeUploadTitle").textContent = "Upload resume PDF";
+  document.getElementById("resumeUploadTitle").textContent = "Upload resume";
   document.getElementById("formError").textContent = "";
   document.getElementById("pdfInput").value = "";
   document.getElementById("resumePdfInput").value = "";
@@ -1351,6 +1388,7 @@ function bindEvents() {
   document.getElementById("resumePdfInput").addEventListener("change", (e) => {
     const file = e.target.files?.[0];
     if (file) handleResumePdfUpload(file);
+    e.target.value = ""; // lets the same file be picked again
   });
   document.getElementById("githubUsernameInput").addEventListener("input", updateRunButtonState);
   document.getElementById("runScanBtn").addEventListener("click", runFullScan);

@@ -99,13 +99,13 @@
             <div class="upload-box" id="resumeUploadBox">
               <div class="upload-icon"><i class="fa-solid fa-file-pdf"></i></div>
               <div class="upload-text">
-                <div class="upload-title" id="resumeUploadTitle">Upload resume PDF</div>
-                <div class="upload-hint">Or fill sections in manually below</div>
+                <div class="upload-title" id="resumeUploadTitle">Upload resume</div>
+                <div class="upload-hint">PDF, image (JPG, PNG, WebP), Word (.docx) or text file. Or fill sections in below</div>
               </div>
               <button class="btn-outline" id="chooseResumeBtn">Choose file</button>
-              <input type="file" id="resumePdfInput" accept="application/pdf" hidden />
+              <input type="file" id="resumePdfInput" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" hidden />
             </div>
-            <p class="privacy-note"><i class="fa-solid fa-lock"></i> <span>Your PDF stays in your browser. Its text goes to our server and Google's Gemini AI. We don't save it, but Google may keep it, use it to improve its products and have people review it. <a href="#privacy">Details</a></span></p>
+            <p class="privacy-note"><i class="fa-solid fa-lock"></i> <span>PDF, Word and text files are read in your browser and only their text is sent. <strong>Images are sent whole</strong>, including contact details and any photo. Both go to our server and Google's Gemini AI. We don't save them, but Google may keep them, use them to improve its products and have people review them. <a href="#privacy">Details</a></span></p>
 
             <div class="progress-row">
               <div class="progress-track"><div class="progress-fill" id="resumeProgressFill"></div></div>
@@ -245,7 +245,7 @@
     <section class="info-section">
       <h2>How it works</h2>
       <ol class="how-steps">
-        <li><strong>Add your profile.</strong> Upload your LinkedIn or resume PDF, type the sections in, or enter your GitHub username.</li>
+        <li><strong>Add your profile.</strong> Upload your LinkedIn PDF or your resume, type the sections in, or enter your GitHub username.</li>
         <li><strong>Pick a target role.</strong> Choose the kind of job you want, and paste a job description if you have one.</li>
         <li><strong>Get your score.</strong> See your Career Profile Score, priority fixes, ATS keyword match and suggested rewrites.</li>
       </ol>
@@ -273,7 +273,7 @@
       </details>
       <details class="faq-item" id="privacy">
         <summary>What happens to my files and data?</summary>
-        <p>Your PDF file is read inside your browser and is never uploaded. The text taken from it (up to 6,000 characters), anything you type and any job description are sent to our server and then to Google's Gemini API. Email addresses and phone numbers in common formats are removed from PDF text first, but your name and other details remain.</p>
+        <p>PDF, Word and text files are read inside your browser and are never uploaded. The text taken from them (up to 6,000 characters), anything you type and any job description are sent to our server and then to Google's Gemini API. Email addresses and phone numbers in common formats are removed from that file text first, but your name and other details remain. A resume image is different: it is uploaded whole to our server and sent to the Gemini API, with nothing removed.</p>
         <p>We do not save your profile or resume text in our database. We record only the time of a scan and which parts were used. Your score history stays in this browser.</p>
         <p>Google's handling is separate from ours. Under the <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Gemini API terms</a> for free usage, Google may use submitted content to improve its products and human reviewers may read it. We cannot delete it from Google. Remove anything you don't want shared.</p>
         <p>If you leave a review, we store your Gmail address, rating and comment. Only a shortened form of the address is shown.</p>
@@ -324,6 +324,7 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.11.0/mammoth.browser.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="script.js"></script>
 </body>
