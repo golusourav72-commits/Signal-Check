@@ -493,7 +493,11 @@ async function runFullScan() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username: githubUsername }),
-    }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("github score failed"))));
+       }).then(async (r) => {
+      if (r.ok) return r.json();
+      const body = await r.json().catch(() => ({}));
+      throw new Error(body.error || `GitHub scan failed (${r.status})`);
+    });
   }
   const jdText = (document.getElementById("jdInput")?.value || "").trim();
   if (jdText && (linkedinFilled || resumeFilled)) {
@@ -518,11 +522,11 @@ async function runFullScan() {
       }
     });
 
-    if (!anySucceeded) throw new Error("All pillar scans failed");
+    if (!anySucceeded) throw new Error(settled[0]?.reason?.message || "Nothing to scan");
     renderCombinedResults(pillars);
     trackScan(Object.keys(pillars).filter((k) => k !== "jd" && pillars[k]));
   } catch (err) {
-    errorEl.textContent = "Scan failed. Is your backend server running? Check your GitHub username and try again.";
+    errorEl.textContent = `Scan failed: ${err.message}`;
     document.getElementById("resultsLoading").classList.add("hidden");
     document.getElementById("resultsEmpty").classList.remove("hidden");
   } finally {
