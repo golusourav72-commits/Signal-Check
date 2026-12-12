@@ -31,14 +31,26 @@
 </script>
 
 <link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="features.css" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
 </head>
 <body>
+  <nav class="fx-nav">
+    <div class="fx-nav-inner">
+      <a class="fx-brand" href="#"><span class="fx-bars"><i></i><i></i><i></i><i></i></span> Signal Check</a>
+      <a class="fx-link" href="#tryLive">Try it live</a>
+      <a class="fx-link" href="#features">Features</a>
+      <a class="fx-link" href="#reviewsSection">Reviews</a>
+      <a class="fx-cta" href="#targetRoleSelect">Run a scan</a>
+    </div>
+    <div class="fx-scrollbar" id="fxScroll"></div>
+  </nav>
   <div class="page">
 
     <header class="header">
+      <canvas id="fxWave" aria-hidden="true"></canvas>
       <div class="header-tag-row">
         <div class="header-tag">
           <span class="pulse-dot"></span>
@@ -57,6 +69,33 @@
     <div id="statsStrip" class="stats-strip hidden">
       <div class="stat-pill hidden" id="statRatingPill"><i class="fa-solid fa-star"></i> <span id="statAvgRating"></span></div>
     </div>
+
+    <section id="tryLive">
+      <div class="fx-card" id="tunerCard">
+        <h2>Tune your headline</h2>
+        <p>Type your LinkedIn headline and watch its signal change. This runs in your browser; nothing is sent.</p>
+        <input class="fx-input" id="tunerInput" maxlength="220" aria-label="Your headline" placeholder="e.g. Aspiring SDE | C++ and React | Built 3 projects" />
+        <div class="fx-meter">
+          <div class="fx-signal" id="tunerSignal"><i style="height:30%"></i><i style="height:47%"></i><i style="height:64%"></i><i style="height:82%"></i><i style="height:100%"></i></div>
+          <div class="fx-verdict" id="tunerVerdict" aria-live="polite"></div>
+        </div>
+        <ul class="fx-checks" id="tunerChecks"></ul>
+        <button type="button" class="btn-ghost" id="tunerUse">Use in my scan</button>
+      </div>
+      <div class="fx-card">
+        <h2><i class="fa-solid fa-fire"></i> Roast mode</h2>
+        <p>Blunt, funny feedback on what you've typed or uploaded, or just your headline. It is sent to our server and Google's Gemini AI (<a href="#privacy">details</a>).</p>
+        <div class="fx-row">
+          <div class="fx-toggle" id="roastLevel">
+            <button type="button" data-level="mild" aria-pressed="true">Mild</button>
+            <button type="button" data-level="spicy" aria-pressed="false">Spicy</button>
+          </div>
+          <button type="button" class="btn-outline" id="roastBtn">Roast me</button>
+          <button type="button" class="btn-ghost hidden" id="roastCopy">Copy roast</button>
+        </div>
+        <div id="roastOutput" aria-live="polite"></div>
+      </div>
+    </section>
 
     <main class="grid">
 
@@ -242,6 +281,18 @@
       <div id="breakdownGrid" class="breakdown-grid"></div>
     </section>
 
+    <section id="features">
+      <h2>What you can do here</h2>
+      <div class="fx-grid">
+        <a class="fx-tile" href="#targetRoleSelect"><i class="fa-solid fa-gauge-high"></i><h3>Career Profile Score</h3><p>LinkedIn, resume and GitHub combined into one score out of 100.</p></a>
+        <a class="fx-tile" href="#targetRoleSelect"><i class="fa-solid fa-pen-nib"></i><h3>Suggested rewrites</h3><p>AI rewrite ideas for weak sections of your profile and resume.</p></a>
+        <a class="fx-tile" href="#targetRoleSelect"><i class="fa-solid fa-key"></i><h3>ATS keyword match</h3><p>See which keywords for your target role are present or missing.</p></a>
+        <a class="fx-tile" href="#targetRoleSelect"><i class="fa-solid fa-bullseye"></i><h3>Job description match</h3><p>Paste a job posting and check your profile against it.</p></a>
+        <a class="fx-tile" href="#targetRoleSelect"><i class="fa-solid fa-list-check"></i><h3>Fix checklist and progress</h3><p>Tick off fixes and watch your score history as a chart.</p></a>
+        <a class="fx-tile" href="#tryLive"><i class="fa-solid fa-fire"></i><h3>Roast mode</h3><p>Hear the blunt version, then get one concrete way to recover.</p></a>
+      </div>
+    </section>
+
     <section class="info-section">
       <h2>How it works</h2>
       <ol class="how-steps">
@@ -327,5 +378,6 @@
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.11.0/mammoth.browser.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="script.js"></script>
+  <script src="features.js"></script>
 </body>
 </html>
