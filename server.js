@@ -318,11 +318,17 @@ app.post("/api/github-score", async (req, res) => {
       return res.status(400).json({ error: "GitHub username is required." });
     }
 
-    const headers = { "User-Agent": "signal-check-app", Accept: "application/vnd.github+json" };
+        const headers = { "User-Agent": "signal-check-app", Accept: "application/vnd.github+json" };
+    if (process.env.GITHUB_TOKEN) {
+      headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    }
 
     const userRes = await fetch(`https://api.github.com/users/${encodeURIComponent(username)}`, { headers });
     if (!userRes.ok) {
-      return res.status(404).json({ error: `GitHub user "${username}" not found.` });
+      console.error("GitHub API:", userRes.status, await userRes.text());
+      return userRes.status === 404
+        ? res.status(404).json({ error: `GitHub user "${username}" not found.` })
+        : res.status(503).json({ error: "GitHub request failed. Try again later." });
     }
     const user = await userRes.json();
 
