@@ -131,15 +131,6 @@ async function apiFetch(url, options) {
   }
 }
 
-// ---------- Strip contact details before PDF text leaves the browser ----------
-function redactContacts(text) {
-  return text
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[email removed]")
-    .replace(/(\+\d{1,3}[\s-]?)?(\(\d{3}\)|\b\d{3})[\s-]\d{3}[\s-]\d{4}\b/g, "[phone removed]")
-    .replace(/(\+91[\s-]?|\b0)?\b[6-9]\d{4}[\s-]?\d{5}\b/g, "[phone removed]")
-    .replace(/\+\d{1,3}[\s-]?\d{7,12}\b/g, "[phone removed]");
-}
-
 // ---------- Init ----------
 async function init() {
   const res = await fetch("/rubric.json");
@@ -317,52 +308,6 @@ function updateRunButtonState() {
   document.getElementById("runScanBtn").disabled = !(linkedinFilled || resumeFilled || githubFilled);
   updateProgress();
   updateResumeProgress();
-}
-
-// ---------- Rule-based checks (instant, no API needed) ----------
-function ruleChecks(data) {
-  const out = {};
-  const wc = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
-
-  const h = data.headline || "";
-  out.headline = [
-    h.length === 0 ? "Empty headline — this is prime real estate, don't leave it blank." : null,
-    h.length > 220 ? "Over LinkedIn's 220 character limit, it will get cut off." : null,
-    h.length > 0 && h.length < 40 ? "Quite short — you have room for more keywords." : null,
-    h.length > 0 && !h.includes("|") ? "Consider using separators (|) to pack in multiple keywords." : null,
-  ].filter(Boolean);
-
-  const a = data.about || "";
-  out.about = [
-    a.length === 0 ? "Empty About section — recruiters skip profiles without one." : null,
-    wc(a) > 0 && wc(a) < 50 ? "Under 50 words — too thin to tell a real story." : null,
-    wc(a) > 300 ? "Over 300 words — trim it, most readers stop scrolling." : null,
-    a.length > 0 && !/\d/.test(a) ? "No numbers found — quantify at least one achievement." : null,
-  ].filter(Boolean);
-
-  const e = data.experience || "";
-  out.experience = [
-    e.length === 0 ? "No experience listed — add internships, projects-as-experience, or leadership roles." : null,
-    e.length > 0 && !/\d/.test(e) ? "No metrics — add numbers (%, users, time saved) to show impact." : null,
-  ].filter(Boolean);
-
-  const sk = data.skills || "";
-  const skillCount = sk.split(",").map((s) => s.trim()).filter(Boolean).length;
-  out.skills = [
-    skillCount === 0 ? "No skills listed." : null,
-    skillCount > 0 && skillCount < 5 ? "Fewer than 5 skills — add more relevant technical keywords." : null,
-    skillCount > 20 ? "Over 20 skills — dilutes relevance, trim to your strongest ones." : null,
-  ].filter(Boolean);
-
-  const f = data.featured || "";
-  out.featured = [
-    f.length === 0 ? "No projects/featured items — this is where you prove you can build." : null,
-    f.length > 0 && !/http/i.test(f) ? "No links detected — add live demo or GitHub links." : null,
-  ].filter(Boolean);
-
-  out.education = [data.education.length === 0 ? "Education section empty." : null].filter(Boolean);
-
-  return out;
 }
 
 function bandColor(score0to10) {
@@ -627,7 +572,7 @@ function renderCombinedResults(pillars, isSample = false) {
   priorityList.innerHTML = "";
   combinedFixes.forEach((fix, i) => {
     const li = document.createElement("li");
-    li.innerHTML = `<span class="pillar-tag">${fix.tag}</span> ${fix.text}`;
+    li.innerHTML = `<span class="pillar-tag">${fix.tag}</span> ${escapeHtml(fix.text)}`;
     li.style.animationDelay = `${i * 0.1}s`;
     li.classList.add("fade-in-item");
     priorityList.appendChild(li);
@@ -741,11 +686,11 @@ function renderAtsMatch() {
   document.getElementById("atsMatchPct").textContent = `${pct}% match`;
 
   const matchedEl = document.getElementById("atsMatched");
-  matchedEl.innerHTML = matched.map((kw) => `<span class="chip chip-matched">${kw}</span>`).join("");
+  matchedEl.innerHTML = matched.map((kw) => `<span class="chip chip-matched">${escapeHtml(kw)}</span>`).join("");
 
   const missingEl = document.getElementById("atsMissing");
   missingEl.innerHTML = missing.length
-    ? missing.map((kw) => `<span class="chip chip-missing">${kw}</span>`).join("")
+    ? missing.map((kw) => `<span class="chip chip-missing">${escapeHtml(kw)}</span>`).join("")
     : `<span class="chip chip-matched">All target keywords present 🎉</span>`;
 }
 
@@ -764,16 +709,16 @@ function renderJdMatch(jd) {
   document.getElementById("jdMatchPct").textContent = `${pct}% match`;
 
   document.getElementById("jdMatched").innerHTML = (jd.matched_keywords || [])
-    .map((kw) => `<span class="chip chip-matched">${kw}</span>`)
+    .map((kw) => `<span class="chip chip-matched">${escapeHtml(kw)}</span>`)
     .join("");
 
   const missingEl = document.getElementById("jdMissing");
   missingEl.innerHTML = jd.missing_keywords?.length
-    ? jd.missing_keywords.map((kw) => `<span class="chip chip-missing">${kw}</span>`).join("")
+    ? jd.missing_keywords.map((kw) => `<span class="chip chip-missing">${escapeHtml(kw)}</span>`).join("")
     : `<span class="chip chip-matched">Nothing missing — strong match 🎉</span>`;
 
   const fixesList = document.getElementById("jdTailoredList");
-  fixesList.innerHTML = (jd.tailored_fixes || []).map((f) => `<li>${f}</li>`).join("");
+  fixesList.innerHTML = (jd.tailored_fixes || []).map((f) => `<li>${escapeHtml(f)}</li>`).join("");
 }
 
 // ---------- Scan history (stored locally in this browser) ----------
@@ -847,10 +792,10 @@ function appendBreakdownCards(pillarLabel, pillarIcon, sectionDefs, aiSections, 
         <div class="score-bar-track">
           <div class="score-bar-fill" style="width:${ai.score * 10}%; background:${scoreColor}"></div>
         </div>` : ""}
-      ${flags?.[section.key]?.length ? `<ul class="flags-list">${flags[section.key].map((f) => `<li>${f}</li>`).join("")}</ul>` : ""}
-      ${ai.issues?.length ? `<ul class="issues-list">${ai.issues.map((f) => `<li>${f}</li>`).join("")}</ul>` : ""}
-      ${ai.strengths?.length ? `<ul class="strengths-list">${ai.strengths.map((f) => `<li>${f}</li>`).join("")}</ul>` : ""}
-      ${ai.rewrite_suggestion ? `<div class="rewrite-box">Suggested rewrite: ${ai.rewrite_suggestion}</div>` : ""}
+      ${flags?.[section.key]?.length ? `<ul class="flags-list">${flags[section.key].map((f) => `<li>${escapeHtml(f)}</li>`).join("")}</ul>` : ""}
+      ${ai.issues?.length ? `<ul class="issues-list">${ai.issues.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}</ul>` : ""}
+      ${ai.strengths?.length ? `<ul class="strengths-list">${ai.strengths.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}</ul>` : ""}
+      ${ai.rewrite_suggestion ? `<div class="rewrite-box">Suggested rewrite: ${escapeHtml(ai.rewrite_suggestion)}</div>` : ""}
     `;
     grid.appendChild(card);
   });
@@ -872,9 +817,9 @@ function appendGithubCard(github) {
       <span class="section-card-score" style="color:${scoreColor}">${Math.round(github.score * 10)}/100 <span class="quality-word">${qualityLabel(github.score)}</span></span>
     </div>
     <div class="score-bar-track"><div class="score-bar-fill" style="width:${github.score * 10}%; background:${scoreColor}"></div></div>
-    <div class="field-hint" style="margin-bottom:8px;">${github.publicRepos} public repos · ${github.followers} followers · ${(github.topLanguages || []).join(", ") || "no languages detected"}</div>
-    ${github.issues?.length ? `<ul class="issues-list">${github.issues.map((f) => `<li>${f}</li>`).join("")}</ul>` : ""}
-    ${github.strengths?.length ? `<ul class="strengths-list">${github.strengths.map((f) => `<li>${f}</li>`).join("")}</ul>` : ""}
+    <div class="field-hint" style="margin-bottom:8px;">${escapeHtml(github.publicRepos)} public repos · ${escapeHtml(github.followers)} followers · ${escapeHtml((github.topLanguages || []).join(", ") || "no languages detected")}</div>
+    ${github.issues?.length ? `<ul class="issues-list">${github.issues.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}</ul>` : ""}
+    ${github.strengths?.length ? `<ul class="strengths-list">${github.strengths.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}</ul>` : ""}
   `;
   grid.appendChild(card);
 }
@@ -1185,12 +1130,6 @@ function trackScan(pillars) {
 }
 
 // ---------- Reviews ----------
-function escapeHtml(str) {
-  const div = document.createElement("div");
-  div.textContent = str;
-  return div.innerHTML;
-}
-
 async function loadReviews() {
   try {
     const res = await fetch(`${BACKEND_URL}/api/reviews`);

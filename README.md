@@ -1,108 +1,96 @@
 # Signal Check — Career Profile Score
 
-A diagnostic tool that scores your **LinkedIn profile, resume, and GitHub activity** together and gives you one combined Career Profile Score — section-by-section, with specific, AI-generated rewrite suggestions. Built for students and early-career engineers targeting roles across 14+ domains (SDE, Data Science, DevOps, Product Management, UI/UX, and more).
+![Tests](https://github.com/golusourav72-commits/Signal-Check/actions/workflows/test.yml/badge.svg)
+
+Scores your **LinkedIn profile, resume and GitHub** together and tells you what to fix for your target role.
 
 **Live:** https://linkedin-profile-analysis-mpnp.onrender.com
 
+![Home page](docs/home.png)
+![Sample report, made-up data](docs/report.png)
+
 ## Features
 
-- **Three scoring pillars, one combined score** — LinkedIn (40%), Resume (40%), GitHub (20%). Fill in any one, two, or all three — the score reweights automatically based on what's provided.
-- **Role-aware scoring** — pick a target role (Software Development, Data Science/ML, DevOps, Cybersecurity, Product Management, UI/UX Design, Finance, and more) and both the AI review and the ATS keyword match adjust to that role.
-- **ATS keyword match** — checks your combined profile/resume text against real keyword sets per role and shows what's matched vs. missing.
-- **Rule-based instant checks** — word/character counts, missing links, keyword gaps — computed client-side, no API call needed.
-- **AI section scoring** — Gemini reviews each section (headline, About, experience, skills, resume summary, projects, etc.) and returns a score, issues, strengths, and a rewrite suggestion.
-- **GitHub scoring is rule-based** (no AI cost) — pulled straight from GitHub's public REST API: profile completeness, repo count, description quality, recent activity, and language diversity.
-- **PDF upload** — auto-fills either the LinkedIn or Resume pillar from a "Save to PDF" export.
-- **Scan history** — stored locally in your browser (`localStorage`), shows your last 10 scans with score deltas.
-- **Share/export** — copy results as text, download a PDF report, or export a shareable PNG score card.
-- **Try Example / Clear** — one-click demo data or a full reset.
+- One score out of 100: LinkedIn 40%, resume 40%, GitHub 20%, reweighted to what you provide
+- Role-aware AI review with suggested rewrites, ATS keyword match and job description match
+- Resume upload as PDF, image, Word or text
+- Rule-based GitHub score and live headline tuner (no AI cost)
+- Roast mode, fix checklist, score history chart, PDF and image export
+- Reviews verified with a one-time code sent to Gmail
 
-## Project structure
+## Architecture
 
-```
-signal-check/
-├── index.html          # Page structure
-├── style.css            # Dark theme + glowing gradient gauge
-├── script.js             # Frontend logic — rule checks, form rendering, PDF upload, combined scoring
-├── rubric.json            # Config — LinkedIn/resume section definitions, target roles, ATS keyword sets
-├── server.js              # Express backend — Gemini API calls + GitHub public API, kept server-side
-├── package.json
-├── .env.example
-├── robots.txt
-├── sitemap.xml
-└── README.md
+```mermaid
+flowchart LR
+  B["Browser (public/)"] -->|JSON| A["Express app (src/app.js)"]
+  A --> R["Routes: analyze, github, reviews, stats"]
+  R --> G["Gemini API"]
+  R --> H["GitHub REST API"]
+  R --> M[("MongoDB Atlas")]
+  R --> S["Apps Script mailer"]
 ```
 
-## Why there's a backend
+```
+server.js            starts the app and connects the outside services
+src/app.js           Express setup, rate limit, routes
+src/routes/          one file per group of API routes
+src/services/        Gemini, GitHub scoring, OTP, mail, database
+public/              everything the browser can download
+test/                unit and API tests (no network or keys needed)
+```
 
-Your Gemini API key must never be visible in frontend code (anyone can view-source and steal it). `server.js` holds the key server-side; the browser only ever talks to your own backend. GitHub scoring uses GitHub's public REST API directly from the backend too, so no GitHub token or login is required from the user.
+Outside services are passed into `createApp`, so tests replace them with fakes.
 
-## Setup
+## Problems solved
 
-1. **Get an API key** from [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
+| Problem | What I did |
+|---|---|
+| Render's free plan blocks SMTP ports | Send review codes over HTTPS through a Google Apps Script |
+| Rate limiter failed behind Render's proxy | Set Express `trust proxy` |
+| Gemini models get deprecated | Model name comes from `GEMINI_MODEL` |
+| Temporary Gemini errors broke scans | Retry 429 and 503 with exponential backoff |
+| GitHub failures showed a misleading message | Added token support and show the real error |
+| AI output was inserted as raw HTML | Escape it before rendering |
+| Server files were publicly downloadable | Serve only `public/` |
+| Free server takes time to wake up | Show a notice when a request is slow |
 
-2. **Install backend dependencies:**
-   ```bash
-   npm install
-   ```
+## Run it locally
 
-3. **Set up your environment file:**
-   ```bash
-   cp .env.example .env
-   ```
-   Then open `.env` and paste in your real API key:
-   ```
-   GEMINI_API_KEY=your_key_here
-   ```
-   Optional — pin a specific Gemini model (defaults to `gemini-2.0-flash` if unset; `gemini-flash-latest` or `gemini-flash-lite-latest` are recommended for a higher free-tier daily limit):
-   ```
-   GEMINI_MODEL=gemini-flash-lite-latest
-   ```
+Needs Node 18 or newer.
 
-4. **Start the backend:**
-   ```bash
-   npm start
-   ```
-   You should see: `Signal Check server running on port 3000`
+```bash
+npm install
+cp ".env example" .env   # then add your keys
+npm start                # http://localhost:3000
+npm test
+```
 
-5. **Open the app:**
-   Visit `http://localhost:3000` — the same Express server serves the frontend files and the API routes, so nothing else needs to run separately.
+| Variable | Needed for |
+|---|---|
+| `GEMINI_API_KEY` | AI scoring (required) |
+| `GEMINI_MODEL` | Choosing the model |
+| `GITHUB_TOKEN` | Higher GitHub API limit |
+| `MONGODB_URI` | Reviews and usage counts |
+| `MAIL_SCRIPT_URL`, `MAIL_SCRIPT_SECRET` | Review verification emails |
 
-## API routes
+## API
 
 | Route | Method | Purpose |
 |---|---|---|
-| `/api/parse-pdf` | POST | Extracts sections from a raw PDF text dump. Pass `mode: "linkedin"` or `mode: "resume"` to target the right section set. |
-| `/api/analyze` | POST | Scores the LinkedIn pillar. Accepts profile fields + `targetRole`. |
-| `/api/analyze-resume` | POST | Scores the Resume pillar. Same shape as `/api/analyze`, resume fields + `targetRole`. |
-| `/api/github-score` | POST | Rule-based GitHub score. Accepts `{ username }`, calls GitHub's public REST API. |
-| `/health` | GET | Basic health check. |
+| `/api/parse-pdf` | POST | Split a LinkedIn or resume file into sections |
+| `/api/analyze`, `/api/analyze-resume` | POST | Score sections for a role |
+| `/api/jd-match` | POST | Compare a profile with a job description |
+| `/api/roast` | POST | Roast mode |
+| `/api/github-score` | POST | Rule-based GitHub score |
+| `/api/send-otp`, `/api/verify-otp` | POST | Verify a Gmail address |
+| `/api/reviews` | GET, POST | List or add reviews |
+| `/api/stats`, `/api/track-scan` | GET, POST | Usage counts |
+| `/health` | GET | Health check |
 
-## How it works
+## Privacy
 
-1. User fills in any combination of LinkedIn, Resume, and GitHub username (or uploads a PDF for LinkedIn/Resume, which gets auto-parsed).
-2. **Instant rule-based checks** run client-side in `script.js` for LinkedIn fields — no API needed.
-3. On "Run Full Scan", the frontend calls whichever backend routes correspond to the filled-in pillars, in parallel.
-4. Each pillar's route builds a role-aware prompt (or, for GitHub, computes a rule-based score) and returns a `0–10` score, issues/strengths, and rewrite suggestions.
-5. The frontend combines the available pillar scores using the weights in `rubric.json` (`pillarWeights`), renormalized to whichever pillars were actually scanned, and renders the combined gauge, priority fixes, ATS match, and section breakdown.
-
-## Deploying
-
-Currently deployed as a single Node web service on **Render**:
-- Build command: `npm install`
-- Start command: `npm start`
-- Environment variables: `GEMINI_API_KEY` (required), `GEMINI_MODEL` (optional)
-
-Since `server.js` serves the frontend files directly (`express.static`), there's no separate frontend deploy — one service handles both.
-
-## Ideas for next steps
-
-- Persist scan history server-side (e.g. MongoDB) instead of `localStorage`, so history follows the user across devices
-- Add lightweight auth so people can track score improvement over time
-- Add a "before/after" comparison view once history is stored server-side
-- Rate-limit the `/api/*` routes per IP to control Gemini API usage
-- Expand GitHub scoring to look at README quality on individual pinned repos, not just profile-level signals
+PDF, Word and text files are read in the browser, and only their text is sent. Images are sent whole. See the FAQ on the site for details.
 
 ---
 
-**Author — Sourav**
+Built by Sourav
