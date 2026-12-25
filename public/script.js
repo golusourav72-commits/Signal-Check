@@ -1114,7 +1114,10 @@ async function loadStats() {
     if (hasRating) document.getElementById("statAvgRating").textContent = `${stats.avgRating}/5 (${stats.totalReviews} reviews)`;
 
     show("statRatingPill", hasRating);
-    show("statsStrip", hasRating);
+   const hasScans = stats.totalScans >= 20;
+if (hasScans) document.getElementById("statScans").textContent = `${stats.totalScans} scans run`;
+show("statScansPill", hasScans);
+show("statsStrip", hasRating || hasScans);
   } catch (err) {
     // Stats are non-critical — fail silently
   }
