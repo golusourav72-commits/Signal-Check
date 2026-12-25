@@ -36,6 +36,29 @@ catch (err) {
 
 });
 
+// -------- POST /feedback --------
+router.post("/feedback", async (req, res) => {
+  const db = getDb();
+  if (!db) return res.status(503).json({ error: "Feedback is unavailable right now" });
+
+  const comment = req.body?.comment;
+  if (typeof comment !== "string" || !comment.trim()) {
+    return res.status(400).json({ error: "Please write some feedback" });
+  }
+
+  try {
+    await db.collection("feedback").insertOne({
+      comment: comment.trim().slice(0, 500),
+      createdAt: new Date(),
+    });
+    res.json({ saved: true });
+  } catch (err) {
+    res.status(500).json({ error: "Could not save feedback" });
+  }
+
+
+});
+
   // ---------- GET /api/stats ----------
   // Honest usage numbers — total scans + scans in the last 7 days, review count/average.
   router.get("/stats", async (req, res) => {

@@ -109,7 +109,10 @@
           <select id="targetRoleSelect"></select>
         </div>
 
-        <details class="pillar-section" open>
+        <details class="pillar-section" open<section id="reviewsSection"
+
+
+
           <summary class="pillar-summary"><i class="fa-brands fa-linkedin"></i> LinkedIn Profile <span class="pillar-weight">40%</span></summary>
           <div class="pillar-body">
             <div class="upload-box" id="uploadBox">
@@ -333,6 +336,12 @@
       </details>
     </section>
 
+
+  
+
+
+
+
     <section id="reviewsSection" class="reviews-section">
       <div class="section-title" id="reviewsTitle">Used Signal Check? Leave a review</div>
 
@@ -362,7 +371,17 @@
         <button type="submit" id="reviewSubmitBtn" class="btn-primary" disabled>Submit Review (verify Gmail first)</button>
         <div id="reviewError" class="error-text"></div>
       </form>
-    </section>
+    
+
+<div id="feedbackSection" style="margin-top:32px">
+  <div class="section-title">Feedback or found a bug?</div>
+  <textarea id="feedbackText" rows="4" maxlength="500" style="width:100%"
+    placeholder="Tell me what to improve (no personal details, please)"></textarea>
+  <button type="button" id="feedbackBtn" class="btn-primary">Send feedback</button>
+  <p id="feedbackStatus" style="margin-top:12px"></p>
+</div>
+
+</section>
 
     <footer class="site-footer">
       <div class="footer-name">Built by Sourav</div>

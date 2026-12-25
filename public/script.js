@@ -1145,6 +1145,32 @@ function trackVisit() {
     })
     .catch(() => {});
 }
+
+// ---------- Feedback box ----------
+document.getElementById("feedbackBtn").addEventListener("click", async () => {
+  const box = document.getElementById("feedbackText");
+  const status = document.getElementById("feedbackStatus");
+  const comment = box.value.trim();
+
+  if (!comment) {
+    status.textContent = "Please write something first.";
+    return;
+  }
+
+  status.textContent = "Sending...";
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ comment }),
+    });
+    if (!res.ok) throw new Error("Request failed");
+    box.value = "";
+    status.textContent = "Thanks! Your feedback was saved.";
+  } catch (err) {
+    status.textContent = "Could not send. Please try again.";
+  }
+});
 // ---------- Reviews ----------
 async function loadReviews() {
   try {
@@ -1361,6 +1387,66 @@ function bindEvents() {
   document.getElementById("sendOtpBtn").addEventListener("click", handleSendOtp);
   document.getElementById("verifyOtpBtn").addEventListener("click", handleVerifyOtp);
   document.getElementById("reviewEmail").addEventListener("input", resetOtpState);
+  // -------- PRIVATE FEEDBACK FUNCTIONALITY --------
+
+const feedbackBtn = document.getElementById("sendFeedbackBtn");
+const feedbackInput = document.getElementById("feedbackComment");
+const feedbackStatus = document.getElementById("feedbackStatus");
+
+if (feedbackBtn && feedbackInput && feedbackStatus) {
+
+    feedbackBtn.addEventListener("click", async () => {
+
+        const comment = feedbackInput.value.trim();
+
+        // Validate feedback
+        if (!comment) {
+            feedbackStatus.textContent = "Please enter your feedback.";
+            return;
+        }
+
+        // Disable button while sending
+        feedbackBtn.disabled = true;
+        feedbackBtn.textContent = "Sending...";
+
+        try {
+
+            const response = await fetch("/api/feedback", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ comment })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Failed to send feedback");
+            }
+
+            feedbackStatus.textContent =
+                "Thank you! Your feedback has been saved.";
+
+            feedbackInput.value = "";
+
+        } catch (err) {
+
+            console.error("Feedback error:", err);
+
+            feedbackStatus.textContent =
+                "Couldn't send feedback. Please try again.";
+
+        } finally {
+
+            feedbackBtn.disabled = false;
+            feedbackBtn.textContent = "Send Feedback";
+
+        }
+
+    });
+
+}
 }
 
 document.addEventListener("DOMContentLoaded", init);
