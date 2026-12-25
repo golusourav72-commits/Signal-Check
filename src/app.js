@@ -22,6 +22,7 @@ function createApp(deps) {
   app.use(
     "/api/",
     rateLimit({
+      skip: (req) => req.method === "GET" && ["/stats", "/reviews"].includes(req.path),
       windowMs: 15 * 60 * 1000,
       max: 20,
       standardHeaders: true,

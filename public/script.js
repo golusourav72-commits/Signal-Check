@@ -144,6 +144,7 @@ async function init() {
   bindEvents();
   renderScanHistory();
   setupStarPicker();
+  trackVisit();
   loadStats();
   loadReviews();
 }
@@ -1117,7 +1118,10 @@ async function loadStats() {
    const hasScans = stats.totalScans >= 20;
 if (hasScans) document.getElementById("statScans").textContent = `${stats.totalScans} scans run`;
 show("statScansPill", hasScans);
-show("statsStrip", hasRating || hasScans);
+const hasVisitors = stats.totalVisitors >= 20;
+if (hasVisitors) document.getElementById("statVisitors").textContent = `${stats.totalVisitors} visitors`;
+show("statVisitorsPill", hasVisitors);
+show("statsStrip", hasRating || hasScans || hasVisitors);
   } catch (err) {
     // Stats are non-critical — fail silently
   }
@@ -1132,6 +1136,15 @@ function trackScan(pillars) {
   }).catch(() => {});
 }
 
+function trackVisit() {
+  if (localStorage.getItem("sc_visited")) return;
+  fetch(`${BACKEND_URL}/api/visit`, { method: "POST" })
+    .then((res) => res.json())
+    .then((data) => {
+      if (data.tracked) localStorage.setItem("sc_visited", "1");
+    })
+    .catch(() => {});
+}
 // ---------- Reviews ----------
 async function loadReviews() {
   try {

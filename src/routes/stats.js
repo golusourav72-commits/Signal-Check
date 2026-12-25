@@ -18,6 +18,24 @@ module.exports = ({ getDb }) => {
     }
   });
 
+  router.post("/visit", async (req, res) => {
+  // 1. get the database, and return tracked: false if there is none
+  const db = getDb();
+  if (!db) return res.json({ tracked: false });
+  // 2. inside try: insert { createdAt } into "visits", then reply tracked: true
+ try{
+      await db.collection("visits").insertOne({ createdAt: new Date() });
+      res.json({ tracked: true });
+
+
+ }
+  // 3. inside catch: reply tracked: false
+catch (err) {
+      res.json({ tracked: false });
+    }
+
+});
+
   // ---------- GET /api/stats ----------
   // Honest usage numbers — total scans + scans in the last 7 days, review count/average.
   router.get("/stats", async (req, res) => {
@@ -25,16 +43,18 @@ module.exports = ({ getDb }) => {
     if (!db) return res.json({ totalScans: null, scansThisWeek: null, totalReviews: 0, avgRating: null });
     try {
       const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-      const [totalScans, scansThisWeek, totalReviews, ratingAgg] = await Promise.all([
+      const [totalScans, scansThisWeek, totalReviews, totalVisitors, ratingAgg] = await Promise.all([
         db.collection("scans").countDocuments(),
         db.collection("scans").countDocuments({ createdAt: { $gte: weekAgo } }),
         db.collection("reviews").countDocuments(),
+        db.collection("visits").countDocuments(),
         db.collection("reviews").aggregate([{ $group: { _id: null, avg: { $avg: "$rating" } } }]).toArray(),
       ]);
       res.json({
         totalScans,
         scansThisWeek,
         totalReviews,
+        totalVisitors,
         avgRating: ratingAgg[0]?.avg ? Math.round(ratingAgg[0].avg * 10) / 10 : null,
       });
     } catch (err) {
