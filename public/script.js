@@ -504,6 +504,15 @@ async function runFullScan() {
         pillars[keys[i]] = null;
       }
     });
+    settled.forEach((s, i) => {
+      if (s.status === "fulfilled") {
+        pillars[keys[i]] = s.value;
+        anySucceeded = true;
+      } else {
+        pillars[keys[i]] = null;
+      }
+    });
+    if (anySucceeded && typeof gtag === "function") gtag("event", "analysis_completed"); // new line
 
     if (!anySucceeded) throw new Error(settled[0]?.reason?.message || "Nothing to scan");
     renderCombinedResults(pillars);
