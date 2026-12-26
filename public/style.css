@@ -1190,3 +1190,12 @@ main.grid { display: contents; }
 .faq-item { border-top: 1px solid var(--border); padding: 12px 0; scroll-margin-top: 16px; }
 .faq-item summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .faq-item p { margin: 10px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
+#feedbackText {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  font: inherit;
+  margin-bottom: 12px;
+}
