@@ -35,7 +35,7 @@
 
 * { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: auto; }
 
 body {
   margin: 0;
@@ -1199,3 +1199,4 @@ main.grid { display: contents; }
   font: inherit;
   margin-bottom: 12px;
 }
+#reviewsSection { scroll-margin-top: 72px; }
